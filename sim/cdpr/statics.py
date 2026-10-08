@@ -33,6 +33,13 @@ Limitations (labelled, per ADR-0002)
   attachments on a level platform, but whether the platform would actually stay level is
   the 6-DOF question Q-A3 (layer L3).
 - Motor torque check here is at standstill only. Speed-dependent limits come with dynamics (L2).
+
+Reuse in dynamics (L2)
+----------------------
+Newton's second law for the point mass:  U @ T + m*g_vec = m*a,  with g_vec = (0, 0, −g).
+Rearranged:  U @ T = m*(a − g_vec) = m*(a + (0, 0, g)).
+That is the statics problem with W replaced by m*(a + (0, 0, g)). So every function here takes an
+optional acceleration `accel`; accel = 0 gives the static case.
 """
 
 from __future__ import annotations
@@ -59,10 +66,16 @@ def null_vector(U: np.ndarray) -> np.ndarray:
     return Vt[-1]
 
 
-def solve_tensions(p: np.ndarray, prm: Params) -> StaticsResult:
-    """Tension distribution for a point-mass platform held at position p."""
+def required_force(prm: Params, accel: np.ndarray | None = None) -> np.ndarray:
+    """Total force the cables must apply to the platform: m*(a + (0, 0, g)) [N]."""
+    a = np.zeros(3) if accel is None else np.asarray(accel, dtype=float)
+    return prm.moving_mass * (a + np.array([0.0, 0.0, prm.g]))
+
+
+def solve_tensions(p: np.ndarray, prm: Params, accel: np.ndarray | None = None) -> StaticsResult:
+    """Tension distribution for a point-mass platform at position p with acceleration accel (default 0)."""
     U = cable_directions(p, prm).T                   # (3, 4): column i is u_i
-    W = np.array([0.0, 0.0, prm.moving_mass * prm.g])
+    W = required_force(prm, accel)
 
     T0 = np.linalg.pinv(U) @ W
     n = null_vector(U)
@@ -89,7 +102,7 @@ def solve_tensions(p: np.ndarray, prm: Params) -> StaticsResult:
     return StaticsResult(feasible, True, T, (lo, hi))
 
 
-def best_slack_margin(p: np.ndarray, prm: Params) -> float:
+def best_slack_margin(p: np.ndarray, prm: Params, accel: np.ndarray | None = None) -> float:
     """Largest possible tension in the SLACKEST cable at position p [N]. Negative = can't keep all taut.
 
     This is the tautness margin, and it doesn't depend on which min_tension we pick:
@@ -99,7 +112,7 @@ def best_slack_margin(p: np.ndarray, prm: Params) -> float:
     so min_i(T_i) is a tent shape; its peak is where two lines with opposite slopes cross.
     """
     U = cable_directions(p, prm).T
-    W = np.array([0.0, 0.0, prm.moving_mass * prm.g])
+    W = required_force(prm, accel)
     T0 = np.linalg.pinv(U) @ W
     n = null_vector(U)
     up, down = np.where(n > 1e-12)[0], np.where(n < -1e-12)[0]

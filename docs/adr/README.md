@@ -24,5 +24,6 @@ it is, not just *what* it is.
 | [0006](0006-motion-planning-before-feedback.md) | Reduce oscillation with motion planning before feedback control | accepted |
 | [0007](0007-electromagnet-gripper.md) | Electromagnet gripper | proposed |
 | [0008](0008-adjustable-pulley-height.md) | 2020 frame with adjustable pulley height | accepted |
+| [0009](0009-swivel-pulleys.md) | Swivel pulleys at the top corners | accepted |
 
 Template: [0000-template.md](0000-template.md)

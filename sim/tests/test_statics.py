@@ -4,6 +4,8 @@ Good practice: every model layer gets tests like these before its results are tr
 Run with:  uv run pytest
 """
 
+from dataclasses import replace
+
 import numpy as np
 import pytest
 
@@ -11,24 +13,25 @@ from cdpr import kinematics, statics
 from cdpr.params import load
 
 PRM = load()
+POINT = replace(PRM, pulley_radius=0.0)   # point-pulley version, for hand calculations
 
 
 def test_cable_length_by_hand():
-    # Platform level at the centre, 0.2 m up. Cable 1 runs from attachment (-0.05, -0.05, 0.2)
-    # to pulley (-0.29, -0.29, H): a 0.24 x 0.24 x (H - 0.2) box diagonal.
-    H = PRM.pulley_points[0, 2]
+    # Point pulley. Platform level at the centre, 0.2 m up. Cable 1 runs from attachment
+    # (-0.05, -0.05, 0.2) to pulley (-0.29, -0.29, H): a 0.24 x 0.24 x (H - 0.2) box diagonal.
+    H = POINT.pulley_points[0, 2]
     expected = np.sqrt(0.24**2 + 0.24**2 + (H - 0.2) ** 2)
-    L = kinematics.cable_lengths(np.array([0.0, 0.0, 0.2]), PRM)
+    L = kinematics.cable_lengths(np.array([0.0, 0.0, 0.2]), POINT)
     assert L == pytest.approx(np.full(4, expected))
 
 
 def test_centre_tensions_equal_and_match_hand_calc():
     # By symmetry all four tensions are equal, and their vertical parts carry the weight:
     #   4 * T * cos(angle from vertical) = m g
+    # cos(angle from vertical) is the z-component of the cable's unit direction.
     z = 0.2
     r = statics.solve_tensions(np.array([0.0, 0.0, z]), PRM)
-    L = kinematics.cable_lengths(np.array([0.0, 0.0, z]), PRM)[0]
-    cos_theta = (PRM.pulley_points[0, 2] - z) / L
+    cos_theta = kinematics.cable_directions(np.array([0.0, 0.0, z]), PRM)[0, 2]
     expected = PRM.moving_mass * PRM.g / (4 * cos_theta)
     assert r.feasible
     assert r.tensions == pytest.approx(np.full(4, expected))
@@ -76,7 +79,6 @@ def test_margin_at_centre_is_equal_sharing():
 def test_margin_scales_linearly_with_mass():
     # Every tension is proportional to the weight, so doubling mass doubles the slack margin.
     # This is what lets notebook 02 answer "how much mass?" without sweeping mass.
-    from dataclasses import replace
     p = np.array([0.15, 0.12, 0.1])
     m1 = statics.best_slack_margin(p, PRM)
     m2 = statics.best_slack_margin(p, replace(PRM, moving_mass=2 * PRM.moving_mass))

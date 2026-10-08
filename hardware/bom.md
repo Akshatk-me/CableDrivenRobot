@@ -11,7 +11,7 @@ Keep scanned bills in `hardware/bills/`.
 | 3 | Drop-in T-nut | M5, 2020 series | 60 | Lohar Chawl | need | | |
 | 4 | Bolt | M5 × 10, button or socket head | 60 | Lohar Chawl | need | | |
 | 5 | NEMA 17 L-mount bracket | | 4 | Lohar Chawl / Lamington Rd | need | | |
-| 6 | Bearing for top pulleys | V-groove (e.g. 624) or 608 | 6 | Lohar Chawl | need | | |
+| 6 | Swivel pulleys for top corners | Swivel axis on the incoming cable; free swivel at low load; measure wheel radius (D-13) | 4 + 1 spare | Lohar Chawl / hardware shop | need | | |
 | 7 | NEMA 17 stepper motor | Model and torque TBD — read the label | 4 | Lab | from lab | 0 | — |
 | 8 | Stepper driver | A4988 or DRV8825 | 4 | Lab / Lamington Rd | need | | |
 | 9 | Controller board | TIVA TM4C123 (or approved alternative) | 1 | Lab | need | | |

@@ -11,13 +11,14 @@ assumptions, not commitments; they change freely until the deciding analysis is 
 | D-03 | Platform attachment rectangle | R-05 | Q-A3, Q-E2 | 100 × 100 mm | provisional |
 | D-04 | Payload drop below attachment plane | R-05 | Q-A3, Q-E3 | 30 mm | provisional |
 | D-05 | Spool radius | R-03, R-06 | Q-B3, Q-E4 | 10 mm | provisional |
-| D-06 | Max platform speed and acceleration | R-06 | Q-B2, Q-B3 | — | open |
+| D-06 | Max platform speed and acceleration | R-06 | Q-B2, Q-B3, then swing (Q-C2, Q-D1) | 0.2 m/s, 1 m/s² | provisional |
 | D-07 | Settling time after a move | R-05, R-06 | Q-C2, Q-D1 | — | open |
 | D-08 | Repeatability of the platform | R-05 | EXP-03 | — | open |
 | D-09 | Allowed tilt and twist of the platform | R-05 | Q-A3 | — | open |
 | D-10 | Torque margin: required ≤ fraction of available | R-05, R-07 (no lost steps) | Q-B3 | 70% | provisional |
 | D-11 | Minimum cable tension (below = slack) | R-05 | Q-A1 | 0.5 N | provisional |
 | D-12 | Gripper type | R-03, R-04, R-07 | ADR-0007 | Electromagnet | proposed |
+| D-13 | Top pulley type and wheel radius | R-01, R-05 | ADR-0009, Q-F5 | Swivel pulley, 10 mm radius at cable centreline | type accepted; radius assumed |
 
 ## Error budget (to fill once D-06 to D-09 are known)
 

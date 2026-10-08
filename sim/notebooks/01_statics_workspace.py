@@ -41,7 +41,10 @@ def maps(p, z):
     for j, y in enumerate(ys):
         for i, x in enumerate(xs):
             pt = np.array([x, y, z])
-            margin[j, i] = statics.best_slack_margin(pt, p)
+            try:
+                margin[j, i] = statics.best_slack_margin(pt, p)
+            except ValueError:            # a corner is inside a pulley wheel: not a reachable pose
+                continue
             r = statics.solve_tensions(pt, replace(p, min_tension=0.0))
             if r.taut_possible:
                 tmax[j, i] = r.tensions.max()

@@ -17,7 +17,8 @@ its own. When something goes wrong, the interface tells you which side to look a
                  └─────────┬──────────┘
                            │ platform position p(t) at each control tick
                  ┌─────────▼──────────┐
-                 │ 3. Inverse         │  Cable lengths L_i(t) = |A_i − (p + R·b_i)|
+                 │ 3. Inverse         │  Cable lengths L_i(t): wrapped arc on the swivel pulley wheel
+                 │                    │  + straight segment to p + R·b_i (ADR-0009, kinematics.py)
                  │    kinematics      │
                  └─────────┬──────────┘
                            │ motor step counts n_i(t)
@@ -40,7 +41,7 @@ its own. When something goes wrong, the interface tells you which side to look a
 |---|---|---|
 | Task → Planner | Target point, gripper command | Targets must lie inside the verified workspace (`Q-A1`) |
 | Planner → IK | Platform position p(t) sampled at the control rate | Respects max velocity and acceleration from `Q-B2` |
-| IK → Drivers | Step counts per motor | Steps per mm from `EXP-02`; never exceeds max step rate |
+| IK → Drivers | Step counts per motor | Steps per mm from `EXP-02`; IK includes pulley wheel geometry (Q-F6); ~9.5 kHz per driver at 0.2 m/s and 16 microsteps (Q-B3) |
 | Motors → Plant | Spool torque and angle | Required torque ≤ 70% of available torque (D-10) |
 | Firmware → Gripper | Digital pin | On/off; release delay to be measured |
 
