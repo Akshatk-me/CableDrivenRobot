@@ -30,25 +30,37 @@ pulley:
 
 platform:
   # Cable attachment points b_i, in the platform's own frame (origin at platform centre).
+  # DELIBERATELY NOT SQUARE (ADR-0010). A square attachment rectangle inside the square pulley
+  # rectangle makes the (+,-,+,-) diagonal tension couple produce no wrench at all, so the four
+  # cables cannot control the platform's orientation: see docs/adr/0010 and sim/notebooks/04.
   attachment_points:
     value:
-      - [-0.050, -0.050, 0.0]
-      - [ 0.050, -0.050, 0.0]
-      - [ 0.050,  0.050, 0.0]
-      - [-0.050,  0.050, 0.0]
+      - [-0.035, -0.0175, 0.0]
+      - [ 0.035, -0.0175, 0.0]
+      - [ 0.035,  0.0175, 0.0]
+      - [-0.035,  0.0175, 0.0]
     unit: m
     source: design
-    note: "ADR-0002; 100 x 100 mm platform"
+    note: "ADR-0010 supersedes ADR-0002's square: 70 x 35 mm, 2:1. Small AND non-square: see sim/notebooks/04"
   mass:           {value: 0.080, unit: kg, source: assumed, replace_by: "Weigh the built platform"}
-  inertia_note:   "Computed in code from platform size and mass (thin plate) plus point masses below."
+  # Outer size [x, y] of the rectangular plate, used for its thin-plate inertia (L3, L4). The plate
+  # is not designed yet, so this matches the attachment rectangle for now.
+  plate_size:     {value: [0.070, 0.035], unit: m, source: assumed, replace_by: "Measure the built platform (D-03)"}
+  plate_thickness: {value: 0.003, unit: m, source: assumed, note: "Not used: the inertia model treats the plate as thin. Listed so the mass makes sense."}
+  inertia_note:   "Computed in code (sim/cdpr/params.py) from plate_size and mass as a thin rectangular plate, plus the gripper and payload as point masses at their drops below the attachment plane."
 
 gripper:
   mass:           {value: 0.100, unit: kg, source: assumed, replace_by: "Weigh the electromagnet + mount"}
+  # Drop of the GRIPPER's own centre of mass below the attachment plane (the plate, z = 0 in the
+  # platform frame). The payload hangs lower still: see payload.drop_below_platform.
   drop_below_platform: {value: 0.030, unit: m, source: assumed, note: "Q-E3 sweeps this"}
 
 payload:
   mass:           {value: 0.100, unit: kg, source: design, note: "R-03 target"}
   mass_stretch:   {value: 0.250, unit: kg, source: design, note: "R-03 stretch"}
+  # Drop of the PAYLOAD's centre of mass below the attachment plane: gripper drop (30 mm) to the
+  # magnet face, plus half the height of an R-04 50 mm cube held against it.
+  drop_below_platform: {value: 0.055, unit: m, source: assumed, replace_by: "Measure once the electromagnet and test objects exist", note: "Q-E3 sweeps this; sets the gravity restoring moment on tilt (Q-A3) and the swing frequency (Q-C1)"}
 
 cable:
   type:           "Braided PE fishing line, 0.3–0.5 mm"

@@ -27,6 +27,7 @@ uv run pytest                                        # sanity tests — run befo
 uv run python sim/notebooks/01_statics_workspace.py  # writes plots to sim/results/
 uv run python sim/notebooks/02_statics_sensitivity.py
 uv run python sim/notebooks/03_inverse_dynamics.py   # ~20 s
+uv run python sim/notebooks/04_rigid_statics.py      # ~90 s
 ```
 
 Add a dependency with `uv add <package>`; never edit the lock file by hand.

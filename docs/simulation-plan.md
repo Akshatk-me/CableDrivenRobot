@@ -13,7 +13,7 @@ Jupyter or Google Colab (see ADR-0004).
 | L0 Kinematics | Geometry only: cable length from platform pose | Cable lengths along a path | Hand calculation at the centre and one corner | M1 |
 | L1 Statics | Force balance, platform held still, point mass | Q-A1, Q-A2 | Tensions sum to the weight at the centre; symmetry | M1 |
 | L2 Inverse dynamics | Newton's 2nd law along a planned trajectory, point mass, rigid cables | Q-B1–Q-B3 | Zero acceleration reduces to L1 | M1 |
-| L3 6-DOF statics | Rigid platform, corner attachments, equilibrium orientation | Q-A3 | Level at the centre (by symmetry) | M2 |
+| L3 6-DOF statics | Rigid platform, corner attachments, rigid cables, equilibrium orientation | Q-A3, Q-C1, Q-C3 (partly), Q-E2, Q-E3 | Level at the centre (by symmetry); tensions there match L1; reduced stiffness matches a finite difference of the energy | M2 — **done** |
 | L4 6-DOF forward dynamics | Rigid platform, elastic damped cables, motors as ideal position sources | Q-C1–Q-C3, Q-D1–Q-D2 | EXP-04 settling video (Q-F3) | M2 |
 | L5 Design sweeps | L1–L4 run over parameter ranges | Q-E1–Q-E4 | Trends consistent across layers | M2–M3 |
 
@@ -30,6 +30,7 @@ Every assumption is listed so it can be challenged. If simulation and experiment
 | S5 | Frame is rigid | 2020 frame much stiffer than cables | Frame visibly flexes |
 | S6 | Damping is a single coefficient per cable, tuned to match EXP-04 | Simple, and fitted to reality | Decay isn't exponential |
 | S7 | Spool radius is constant | Single layer of thin line on the spool | Cable winds over itself |
+| S9 | L3 treats cables as inextensible. Valid only while `rigid.wrench_conditioning` is small: where it is large, the tension split is decided by cable stretch instead, and the rigid answer is meaningless | Cables stretch ~0.5 mm at these tensions, far less than the pose changes we are computing | The conditioning exceeds ~200 — a square attachment rectangle does exactly this (ADR-0010) |
 | S8 | Tension split (L1, L2): the smallest-norm set keeping every cable ≥ T_min. The real split depends on cable stretch and on how commanded lengths pre-tension the cables. The slack margin is exact; individual tensions are a best case | Only feasibility and margins are used for decisions | L4 shows a different split |
 
 ## Good-practice checklist for every simulation

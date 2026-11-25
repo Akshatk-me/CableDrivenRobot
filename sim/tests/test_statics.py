@@ -18,9 +18,10 @@ POINT = replace(PRM, pulley_radius=0.0)   # point-pulley version, for hand calcu
 
 def test_cable_length_by_hand():
     # Point pulley. Platform level at the centre, 0.2 m up. Cable 1 runs from attachment
-    # (-0.05, -0.05, 0.2) to pulley (-0.29, -0.29, H): a 0.24 x 0.24 x (H - 0.2) box diagonal.
+    # (-0.035, -0.0175, 0.2) to pulley (-0.29, -0.29, H): a 0.255 x 0.2725 x (H - 0.2) box diagonal.
+    # (Attachment rectangle is 70 x 35 mm, deliberately not square: ADR-0010.)
     H = POINT.pulley_points[0, 2]
-    expected = np.sqrt(0.24**2 + 0.24**2 + (H - 0.2) ** 2)
+    expected = np.sqrt(0.255**2 + 0.2725**2 + (H - 0.2) ** 2)
     L = kinematics.cable_lengths(np.array([0.0, 0.0, 0.2]), POINT)
     assert L == pytest.approx(np.full(4, expected))
 
