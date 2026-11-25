@@ -1,0 +1,263 @@
+"""
+CDPR swivel pulley + winch -- CadQuery port of cdpr_swivel_pulley.scad
+Units: mm.  Run:  python3 cdpr_swivel_pulley.py
+Writes one STEP per part into ./step/ plus pulley_head_assembly.step.
+Same parameters and coordinate frames as the OpenSCAD file.
+"""
+import math
+import os
+import cadquery as cq
+from cadquery import Vector, Solid
+
+GAMMA = 30   # assembly only: yoke swivel angle, deg
+THETA = 40   # (cable not exported to STEP; kept for parity with the .scad)
+
+# ---------------------------------------------------------------------
+# 1. INPUTS - change these to match what you actually have
+# ---------------------------------------------------------------------
+cable_d   = 0.5    # ASSUMED: 0.5 mm braided PE line
+clr       = 0.3    # extra diameter on bolt holes
+press_fit = 0.10   # extra diameter on bearing pockets; tune with a test print
+
+b608_id, b608_od, b608_w = 8, 22, 7          # 608 bearing
+ext = 20                                      # ASSUMED 2020 extrusion upright
+nema_face, nema_pitch, nema_boss = 42.3, 31, 22
+shaft_d, shaft_flat = 5, 0.5                  # D-shaft, flat 0.5 mm deep
+m8_af, m8_nut_t = 13, 6.5                     # M8 nut
+
+# ---------------------------------------------------------------------
+# Helpers: solids from primitives (p = start point, d = axis direction)
+# ---------------------------------------------------------------------
+def box(x0, y0, z0, dx, dy, dz):
+    return cq.Workplane().add(Solid.makeBox(dx, dy, dz, Vector(x0, y0, z0)))
+
+def cyl(r, h, p=(0, 0, 0), d=(0, 0, 1)):
+    return cq.Workplane().add(Solid.makeCylinder(r, h, Vector(*p), Vector(*d)))
+
+def place_y(wp, ymin):
+    """Translate a solid so its lowest y equals ymin."""
+    return wp.translate((0, ymin - wp.val().BoundingBox().ymin, 0))
+
+def place_x(wp, xmin):
+    return wp.translate((xmin - wp.val().BoundingBox().xmin, 0, 0))
+
+# ---------------------------------------------------------------------
+# 2. WHEEL  (axis = z, centred on z = 0)
+# ---------------------------------------------------------------------
+wheel_w  = b608_w
+lip_t    = 0.8                         # bearing presses in from +z, bottoms on this lip
+lip_r    = 10.25                       # lip bore ø20.5: inside the 608 outer race
+wall     = 2
+r_groove = b608_od / 2 + wall          # 13   groove bottom radius
+r_eff    = r_groove + cable_d / 2      # 13.25 cable centreline radius -> r in the length model
+r_flange = r_groove + 4                # 17
+gw       = cable_d + 1.0               # groove width at bottom
+flare    = 1.0                         # groove widens toward the rim
+
+def wheel():
+    # Bore open at +z only. The groove stays centred on the BEARING (z = 0), so the
+    # extra lip material on the -z side does not move the cable out of the yoke plane.
+    body = cyl(r_flange, wheel_w + lip_t, (0, 0, -wheel_w / 2 - lip_t))
+    bore = cyl((b608_od + press_fit) / 2, wheel_w + 2, (0, 0, -wheel_w / 2))
+    lip_bore = cyl(lip_r, lip_t + 1, (0, 0, -wheel_w / 2 - lip_t - 1))
+    cx, hw = r_groove + gw / 2, gw / 2 + flare
+    # Groove cross-section: U bottom (arc through r_groove) + flanks flaring to the rim.
+    # Drawn in the XZ plane (local x = radius, local y = axial z), revolved about z.
+    groove = (cq.Workplane("XZ")
+              .moveTo(r_flange + 1, -hw).lineTo(cx, -gw / 2)
+              .threePointArc((r_groove, 0), (cx, gw / 2))
+              .lineTo(r_flange + 1, hw).close()
+              .revolve(360, (0, 0, 0), (0, 1, 0)))
+    return body.cut(bore).cut(lip_bore).cut(groove)
+
+# ---------------------------------------------------------------------
+# 3. YOKE  (swivel axis = z, crossbar top at z = 0, wheel plane = y = 0,
+#           wheel centre at x = r_eff so the rim touches the swivel axis)
+# ---------------------------------------------------------------------
+side_clr, arm_t = 0.7, 4.5              # arm_t 5 -> 4.5 keeps y_out at 9.5
+y_in  = wheel_w / 2 + lip_t + side_clr # 5.0  (was 4.5: the wheel's lip needs the room)
+y_out = y_in + arm_t                   # 9.5  UNCHANGED -- sets lug_alpha, the housing
+                                       #      outline, find_axis() and every plate hole
+boss_h = y_in - wheel_w / 2            # 1.5  boss height onto the bearing inner race
+cb_t  = 12
+zc    = -cb_t - 2 - r_flange           # -31 wheel centre
+x_back, x_front = -10, r_eff + 10
+ring_h, ring_d = 4, 11
+# Nut height in the crossbar is set by the BOLT LENGTH, not by looks. The bolt drops in
+# from above (through the ø20 plate hole, head on the bearing inner race at z = +10) and
+# must reach the far face of the nut. At the old nut_z0 = -10.8 that needed 21.8 mm: an
+# M8x20 only got 4.7 of 6.5 mm of thread and an M8x25 drove 2 mm into the slot floor.
+# At -9.0 a stock M8 x 20 reaches the bottom of the nut exactly.
+nut_z0 = -cb_t + 3.0   # nut slot floor 3.0 mm; roof above nut 2.3 mm; takes M8 x 20
+
+# Cheeks reach past the flange so two M3 pins can close the mouth of the groove.
+# Without them a slack cable (a few tenths of a newton, Q-F5) climbs the flange and
+# jams against an arm. The cheeks live below z = -13, clear of the ear screws.
+R_arm   = 21.0                         # cheek radius about the wheel centre (flange 17)
+pin_R   = 19.0                         # 0.5 mm from the flange: the cable cannot pass
+pin_deg = (200.0, 10.0)                # just outside the wrap, entry side and exit side
+
+def yoke():
+    crossbar = box(x_back, -y_out, -cb_t, x_front - x_back, 2 * y_out, cb_t)
+    ring = cyl(ring_d / 2, ring_h)
+    # Arm side profile in XZ: top block over the crossbar, rounded end around the axle
+    arm = (cq.Workplane("XZ")
+           .moveTo(r_eff - 10, 0).lineTo(r_eff + 10, 0).lineTo(r_eff + 10, zc)
+           .lineTo(r_eff - 10, zc).close().extrude(arm_t))
+    arm = arm.union(cq.Workplane("XZ").center(r_eff, zc).circle(R_arm).extrude(arm_t))
+    y = crossbar.union(ring)
+    y = y.union(place_y(arm, y_in)).union(place_y(arm, -y_out))
+    y = y.union(cyl(5.5, boss_h, (r_eff, y_in - boss_h, zc), (0, 1, 0)))  # bosses on the
+    y = y.union(cyl(5.5, boss_h, (r_eff, -y_in, zc), (0, 1, 0)))          # wheel inner race
+    y = y.cut(cyl((b608_id + clr) / 2, 100, (0, 0, -50)))              # swivel bolt
+    # Nut slot: the nut slides in horizontally from the back face (x = x_back).
+    # It cannot go in from below because the arm sits under part of the pocket.
+    hexd = (m8_af + 0.3) / math.cos(math.radians(30))
+    nut = cq.Workplane("XY").workplane(offset=nut_z0).polygon(6, hexd).extrude(m8_nut_t + 0.2)
+    slot = nut.union(nut.translate((x_back - 10, 0, 0))).union(
+        box(x_back - 10, -(m8_af + 0.3) / 2, nut_z0, -(x_back - 10), m8_af + 0.3, m8_nut_t + 0.2))
+    y = y.cut(slot)
+    y = y.cut(cyl((b608_id + clr) / 2, 50, (r_eff, -25, zc), (0, 1, 0)))  # wheel axle
+    for a in pin_deg:                                                     # M3 keeper pins
+        y = y.cut(cyl(1.7, 40, (r_eff + pin_R * math.cos(math.radians(a)), -20,
+                                zc + pin_R * math.sin(math.radians(a))), (0, 1, 0)))
+    return y
+
+# ---------------------------------------------------------------------
+# 4. BRACKET  (swivel axis at origin, +x along the diagonal toward the
+#              work area, underside z = 0 = top of upright)
+# ---------------------------------------------------------------------
+D_off, plate_t, sleeve_wall, sleeve_dep = 40, 10, 3, 20
+stop_deg, lug_R, lug_r = 50, 18, 2.5
+# yoke side face (y = y_out) meets a pin at radius lug_R when
+# lug_R * sin(alpha - gamma) = y_out + lug_r
+lug_alpha = stop_deg + math.degrees(math.asin((y_out + lug_r) / lug_R))
+
+def sleeve_square(h, grow, z0):
+    s = ext + 2 * grow
+    sq = (Solid.makeBox(s, s, h, Vector(-s / 2, -s / 2, z0))
+          .rotate(Vector(0, 0, 0), Vector(0, 0, 1), 45)
+          .translate(Vector(-D_off, 0, 0)))
+    return cq.Workplane().add(sq)
+
+def bracket():
+    hd = (ext / 2 + sleeve_wall) * math.sqrt(2)          # half-diagonal of the sleeve square
+    web = (cq.Workplane("XY").polyline([(0, 21), (-D_off, hd), (-D_off, -hd), (0, -21)])
+           .close().extrude(plate_t))
+    b = cyl(21, plate_t).union(sleeve_square(plate_t, sleeve_wall, 0)).union(web)
+    b = b.union(sleeve_square(sleeve_dep, sleeve_wall, -sleeve_dep))
+    for s in (-1, 1):
+        a = math.radians(s * lug_alpha)
+        b = b.union(cyl(lug_r, 10.01, (lug_R * math.cos(a), lug_R * math.sin(a), -10)))
+    b = b.cut(cyl((b608_od + press_fit) / 2, b608_w + 1, (0, 0, plate_t - b608_w)))  # bearing seat
+    b = b.cut(cyl(8, plate_t, (0, 0, -1)))                                            # clears inner race + ring
+    b = b.cut(sleeve_square(sleeve_dep + 1, clr / 2, -sleeve_dep - 1))                 # upright pocket
+    b = b.cut(cyl(2.75, plate_t + 2, (-D_off, 0, -1)))                                # M5 into extrusion
+    b = b.cut(cyl(4.75, 10, (-D_off, 0, plate_t - 5)))                                # M5 head counterbore
+    for fy in (10, -10):                                                              # top-plate fixing:
+        b = b.cut(cyl(1.25, 8.01, (-20, fy, plate_t - 8)))                            # M3 self-tap pilots, 8 deep
+    return b
+
+def spacer():
+    return cyl(ring_d / 2, 1).cut(cyl((b608_id + clr) / 2, 3, (0, 0, -1)))
+
+# Print this first (10 min). Push a 608 into each pocket: you want the one that needs
+# thumb pressure and then holds. Marker holes count 1..4 in the order of gauge_fits.
+# The winner goes into press_fit above -- it is a property of YOUR printer, not the bearing.
+gauge_fits = (0.0, 0.1, 0.2, 0.3)
+
+def fit_gauge():
+    g = box(-14, -15, 0, 28 * len(gauge_fits), 30, 4)
+    for i, pf in enumerate(gauge_fits):
+        x = 28 * i
+        g = g.cut(cyl((b608_od + pf) / 2, 6, (x, 0, -1)))
+        for k in range(i + 1):
+            g = g.cut(cyl(1, 6, (x - 1.5 * i + 3 * k, -13, -1)))
+    return g
+
+# ---------------------------------------------------------------------
+# 5. WINCH DRUM  (axis = z, hub at z = 0)
+# ---------------------------------------------------------------------
+drum_R   = 10
+g_r      = cable_d / 2 + 0.15
+pitch    = cable_d + 0.5
+turns    = 12
+groove_L = turns * pitch
+drum_R_eff = drum_R - g_r + cable_d / 2       # 9.85 cable centreline radius on the drum
+fl_t, fl_R = 2.5, drum_R + 4
+hub_L, hub_R = 8, 9
+z_g0 = hub_L + fl_t + 1
+
+def drum():
+    d = cyl(hub_R, hub_L)
+    d = d.union(cyl(fl_R, fl_t, (0, 0, hub_L)))
+    d = d.union(cyl(drum_R, groove_L + 2, (0, 0, hub_L + fl_t)))
+    d = d.union(cyl(fl_R, fl_t, (0, 0, hub_L + fl_t + groove_L + 2)))
+    # D bore: round bore with everything beyond x = r - flat left solid
+    d_bore = cyl(shaft_d / 2 + 0.1, 200, (0, 0, -100)).intersect(
+        box(shaft_d / 2 - shaft_flat - 20, -10, -100, 20, 20, 200))
+    d = d.cut(d_bore)
+    # helical groove: circle swept along a helix of radius drum_R
+    helix = cq.Wire.makeHelix(pitch, groove_L, drum_R)
+    groove = (cq.Workplane("XZ").center(drum_R, 0).circle(g_r)
+              .sweep(cq.Workplane().add(helix), isFrenet=True)
+              .translate((0, 0, z_g0)))
+    d = d.cut(groove)
+    d = d.cut(cyl(1.6, hub_R + 1, (0, 0, hub_L / 2), (1, 0, 0)))           # M3 grub screw onto the flat
+    d = d.cut(box(5, -2.9, -1, 2.7, 5.8, hub_L / 2 + 2.9 + 1))              # M3 nut trap
+    d = d.cut(cyl(0.75, 30, (6, -15, z_g0), (0, 1, 0)))                     # cable anchor hole (chord)
+    return d
+
+# ---------------------------------------------------------------------
+# 6. MOTOR MOUNT  (motor on -y side of the plate, drum on +y side)
+# ---------------------------------------------------------------------
+mm_t = 5
+axis_h = mm_t + nema_face / 2 + 1
+base_w, base_back = 66, 45
+
+def motor_mount():
+    m = box(-(nema_face + 8) / 2, 0, 0, nema_face + 8, mm_t, axis_h + nema_face / 2 + 2)
+    m = m.union(box(-base_w / 2, -base_back, 0, base_w, base_back + mm_t, mm_t))
+    gusset = (cq.Workplane("YZ").polyline([(0, 0), (-25, 0), (0, axis_h + 10)])
+              .close().extrude(4))
+    for s in (-1, 1):
+        m = m.union(place_x(gusset, s * 24 - 2))
+    m = m.cut(cyl((nema_boss + 0.5) / 2, mm_t + 2, (0, -1, axis_h), (0, 1, 0)))
+    for i in (-1, 1):
+        for j in (-1, 1):
+            m = m.cut(cyl(1.7, mm_t + 2, (i * nema_pitch / 2, -1, axis_h + j * nema_pitch / 2), (0, 1, 0)))
+    for s in (-1, 1):                                                   # M5 slots
+        x = s * 29
+        slot = (cyl(2.75, mm_t + 2, (x, -38, -1)).union(cyl(2.75, mm_t + 2, (x, -28, -1)))
+                .union(box(x - 2.75, -38, -1, 5.5, 10, mm_t + 2)))
+        m = m.cut(slot)
+    return m
+
+# ---------------------------------------------------------------------
+# 7. ASSEMBLY (pulley head). Upright top at z = 0; wheel centre at z = -32.
+# ---------------------------------------------------------------------
+def assembly(parts):
+    a = cq.Assembly(name="pulley_head")
+    a.add(sleeve_square(120, 0, -120), name="upright_2020", color=cq.Color("gray"))
+    a.add(parts["bracket"], name="bracket", color=cq.Color("steelblue"))
+    yk = cq.Location(Vector(0, 0, 0), Vector(0, 0, 1), GAMMA) * cq.Location(Vector(0, 0, -1))
+    a.add(parts["yoke"], name="yoke", loc=yk, color=cq.Color("orange"))
+    wl = yk * cq.Location(Vector(r_eff, 0, zc)) * cq.Location(Vector(0, 0, 0), Vector(1, 0, 0), 90)
+    a.add(parts["wheel"], name="wheel", loc=wl, color=cq.Color("lightgray"))
+    return a
+
+if __name__ == "__main__":
+    os.makedirs("step", exist_ok=True)
+    builders = dict(wheel=wheel, yoke=yoke, bracket=bracket, spacer=spacer,
+                    drum=drum, motor_mount=motor_mount)
+    parts = {}
+    for name, fn in builders.items():
+        wp = fn()
+        parts[name] = wp
+        cq.exporters.export(wp, f"step/{name}.step")
+        cq.exporters.export(wp, f"step/{name}.stl", tolerance=0.02, angularTolerance=0.1)
+        s = wp.val()
+        print(f"{name:12s} valid={s.isValid()} solids={len(wp.solids().vals())} volume={s.Volume():9.1f} mm^3")
+    assembly(parts).save("step/pulley_head_assembly.step")
+    print(f"r_eff = {r_eff} mm, drum_R_eff = {drum_R_eff} mm, wheel centre {-(zc - 1)} mm below upright top, "
+          f"stop pins at +-{lug_alpha:.2f} deg")
