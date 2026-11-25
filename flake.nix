@@ -12,7 +12,27 @@
       pkgs = import nixpkgs { inherit system; };
     in
     {
-      devShells.${system}.default = pkgs.mkShell {
+      devShells.${system} = {
+
+        # Firmware for the EK-TM4C123GXL. Bare metal: no TivaWare, which needs a
+        # TI login and so cannot be fetched reproducibly.
+        firmware = pkgs.mkShell {
+          packages = with pkgs; [
+            gcc-arm-embedded   # arm-none-eabi-gcc / objcopy / gdb
+            lm4flash           # flashes over the on-board ICDI
+            openocd            # fallback flasher + debugging
+            gnumake
+            just               # task runner: see ./justfile
+            picocom            # serial console for `just monitor`
+          ];
+          shellHook = ''
+            echo "firmware shell.  just          -> list commands"
+            echo "                 just doctor   -> check toolchain + board"
+            echo "                 just flash blink"
+          '';
+        };
+
+        default = pkgs.mkShell {
         packages = with pkgs; [
           uv
           python311
@@ -67,6 +87,7 @@
                     echo "General Dev Shell Loaded!"
         '';
 
+        };
       };
     };
 }

@@ -1,0 +1,45 @@
+# TM4C123GH6PM firmware. Bare metal, no TivaWare.
+#   nix develop .#firmware
+#   make blink && make flash-blink
+#   make steppers && make flash-steppers
+TARGETS   := blink steppers
+CROSS     := arm-none-eabi-
+CC        := $(CROSS)gcc
+OBJCOPY   := $(CROSS)objcopy
+SIZE      := $(CROSS)size
+
+CPU       := -mcpu=cortex-m4 -mthumb -mfpu=fpv4-sp-d16 -mfloat-abi=hard
+CFLAGS    := $(CPU) -O2 -g3 -std=c11 -Wall -Wextra -Werror \
+             -ffunction-sections -fdata-sections -Iinclude
+LDFLAGS    = $(CPU) -T tm4c123gh6pm.ld -nostartfiles -Wl,--gc-sections \
+             -specs=nano.specs -Wl,-Map=$(@:.elf=.map)
+
+COMMON    := src/startup.c src/sysclk.c
+SRC_blink    := $(COMMON) src/blink.c
+SRC_steppers := $(COMMON) src/steppers.c src/cable.c src/main_steppers.c
+
+all: $(TARGETS)
+
+define build_rule
+$(1): build/$(1).bin
+build/$(1).elf: $$(SRC_$(1)) tm4c123gh6pm.ld | build
+	$$(CC) $$(CFLAGS) $$(SRC_$(1)) -o $$@ $$(LDFLAGS) -lm
+	@$$(SIZE) $$@
+build/$(1).bin: build/$(1).elf
+	$$(OBJCOPY) -O binary $$< $$@
+flash-$(1): build/$(1).bin
+	lm4flash $$<
+endef
+$(foreach t,$(TARGETS),$(eval $(call build_rule,$(t))))
+
+build:
+	@mkdir -p build
+
+# Fallback if lm4flash cannot see the ICDI (check the udev rule in README first)
+openocd:
+	openocd -f board/ek-tm4c123gxl.cfg
+
+clean:
+	rm -rf build
+
+.PHONY: all clean openocd $(TARGETS) $(addprefix flash-,$(TARGETS))

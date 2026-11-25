@@ -1,0 +1,104 @@
+# TM4C123GXL firmware
+
+Bare metal — no TivaWare. TI's SDK needs a login, so it can't be fetched reproducibly on NixOS.
+Everything here is register-level against the TM4C123GH6PM datasheet, in about 400 lines.
+
+```
+nix develop .#firmware
+just                 # list commands
+just doctor          # toolchain + board check, says what is missing
+just flash blink     # stage 1: prove toolchain + board
+just flash steppers  # stage 2: four cables moving
+just monitor         # serial console
+```
+
+`just` works from anywhere in the repo and finds the board by its USB VID:PID every time, so
+moving it to a different port, or replugging mid-session, changes nothing. `just flash` waits
+for the board to appear and retries. With two LaunchPads plugged in it asks which, and
+`TIVA_SERIAL=0E2294A2 just flash` picks one. `make` still works if you prefer it.
+
+## udev — probably not needed
+
+On this machine `/dev/bus/usb/*` already comes out world-writable, so `lm4flash` works with no
+extra configuration (`just doctor` confirms it). If that ever changes and doctor reports a
+permission problem, add this to `/etc/nixos/configuration.nix` and `nixos-rebuild switch`:
+
+```nix
+services.udev.extraRules = ''
+  # TI Stellaris/Tiva ICDI (EK-TM4C123GXL)
+  SUBSYSTEM=="usb", ATTRS{idVendor}=="1cbe", ATTRS{idProduct}=="00fd", MODE="0666", GROUP="dialout", TAG+="uaccess"
+  # ICDI virtual COM port
+  SUBSYSTEM=="tty", ATTRS{idVendor}=="1cbe", ATTRS{idProduct}=="00fd", MODE="0666", GROUP="dialout", SYMLINK+="ttyICDI"
+'';
+```
+
+Plug into the **DEBUG** micro-USB (the one by the power switch), not DEVICE. Check with
+`lsusb | grep 1cbe`. If `lm4flash` still can't see it, `make openocd` uses OpenOCD's
+`board/ek-tm4c123gxl.cfg` instead.
+
+## Wiring
+
+Four DRV8825s. Pins chosen to sit on as few terminal blocks as possible on your breakout.
+
+| Signal | Axis 0 | Axis 1 | Axis 2 | Axis 3 | Where |
+|---|---|---|---|---|---|
+| STEP | PB0 | PB1 | PB4 | PB5 | top-right block |
+| DIR | PD0 | PD1 | PD2 | PD3 | top-left block |
+| ~ENABLE | PE1 (all four share it) | | | | top-left block |
+| LED | PF1 red, PF2 blue, PF3 green — on the LaunchPad itself | | | | |
+
+Per driver, besides STEP/DIR/~EN:
+
+- **MODE2 high, MODE1 and MODE0 low** → 1/16 microstepping. They have internal pulldowns, so
+  only MODE2 needs a wire to 3.3 V. If you change this, change `MICROSTEPS` in `steppers.h`.
+- **~RESET and ~SLEEP tied to 3.3 V.** Miss this and the driver does nothing at all — it's the
+  single most common DRV8825 mistake.
+- **100 µF electrolytic across VMOT and GND, right at the driver.** Also not optional: the
+  inductive kick from the motor coils will kill the driver without it.
+- Set the current limit with the trimpot before connecting a motor: Vref = I_max / 2. For a
+  typical 1.2 A NEMA 17, Vref ≈ 0.6 V, measured between the pot and GND.
+- The TIVA is 3.3 V and the DRV8825's logic inputs are happy with that. Common the grounds.
+
+### Pins to leave alone
+
+- **PA0/PA1** — UART0 to the debugger's virtual COM port.
+- **PC0–PC3** — JTAG. Use them and you lose the ability to flash the board.
+- **PD0/PD1 are bridged to PB6/PB7** by R9/R10 on the LaunchPad. We use PD0/PD1, so don't also
+  use PB6/PB7 unless you lift those resistors.
+- **PF0 and PD7** are NMI pins and need a GPIOLOCK/GPIOCR unlock dance before they're GPIO.
+  Nothing here uses them.
+
+## What the two programs do
+
+**blink** — green LED, 2 Hz, on the 16 MHz internal oscillator with no PLL, so there is nothing
+that can hang before the first blink. 488 bytes. If this doesn't run, the problem is the board,
+the cable or the udev rule, not your code.
+
+**steppers** — 80 MHz via the PLL. SysTick fires at 20 kHz; each tick adds a Q16 rate to a
+per-axis accumulator and emits a step pulse on overflow (a DDA, so all four axes start and finish
+together). Pulses are ~3 µs high against the DRV8825's 1.9 µs minimum. Max step rate is the tick
+rate, 20 kHz — at 51.7 steps/mm that's 387 mm/s of cable, far more than you need.
+
+The demo pays all four cables in 20 mm, holds for 10 s, pays them out again, and repeats.
+Red = idle, green = moving, blue = holding. **Put the drums on the bench without cables the
+first time** and watch the direction each one turns; flip entries in `DIR_SIGN[]` in
+`steppers.c` for any that run backwards.
+
+## The cable model is a placeholder
+
+`src/cable.c`, and it is a guess with the right order of magnitude, not data:
+
+- **Elastic**: ε = T/EA with EA = 3000 N (the `assumed` value already in `sim/params.yaml`).
+  At 2 N that's 0.067 % — 0.6 mm on a 900 mm cable.
+- **Creep**: ε(t) = 0.002 · log₁₀(1 + t/60 s). Braided UHMWPE — which is what Indian-market
+  "Dyneema" PE braid is, whatever the spool says — creeps logarithmically under steady load, and
+  0.1–0.3 % per decade of time is the usual range at ~10 % of breaking load. Over an hour that's
+  0.36 %, i.e. **3.2 mm on a 900 mm cable**: most of the ±5 mm R-05 budget, and five times the
+  elastic term.
+
+Both get replaced by EXP-01 (Q-F1). Note the hold phase exists precisely to show creep: the
+geometry isn't changing, but the compensation keeps commanding small corrections.
+
+**Not modelled, and more important than either:** constructional stretch. A new braid gives up
+1–3 % the first few times it's loaded, permanently. No model tracks that. Pre-stretch every cable
+at 2–3× working tension for a few minutes *before* homing, or your first hour is all bedding-in.

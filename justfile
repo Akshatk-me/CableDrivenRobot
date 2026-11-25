@@ -1,0 +1,146 @@
+# CDPR task runner.  `just` from anywhere in the repo -- it walks up to find this file.
+# Nothing here hardcodes a USB port, a bus number or /dev/ttyACM0: the board is
+# found by its VID:PID (1cbe:00fd) every single time, so replugging is a non-event.
+
+set shell := ["bash", "-euo", "pipefail", "-c"]
+
+fw := justfile_directory() / "firmware"
+vid := "1cbe"
+pid := "00fd"
+# Only needed if two LaunchPads are plugged in at once:  TIVA_SERIAL=0E2294A2 just flash
+serial := env_var_or_default("TIVA_SERIAL", "")
+
+_boards := '''
+find_boards() {
+  for d in /sys/bus/usb/devices/*/; do
+    [ "$(cat "$d/idVendor" 2>/dev/null || true)" = "''' + vid + '''" ] || continue
+    [ "$(cat "$d/idProduct" 2>/dev/null || true)" = "''' + pid + '''" ] || continue
+    printf '%s %s\n' "$(cat "$d/serial" 2>/dev/null || echo unknown)" "$d"
+  done
+}
+usb_node() {   # $1 = sysfs dir
+  printf '/dev/bus/usb/%03d/%03d\n' "$(cat "$1/busnum")" "$(cat "$1/devnum")"
+}
+tty_of() {     # $1 = serial
+  local l="/dev/serial/by-id/usb-Texas_Instruments_In-Circuit_Debug_Interface_$1-if00"
+  [ -e "$l" ] && { readlink -f "$l"; return; }
+  find /sys/bus/usb/devices -maxdepth 3 -path "*tty/ttyACM*" -printf '/dev/%f\n' 2>/dev/null | head -1
+}
+pick() {
+  local want="${TIVA_SERIAL:-}" n
+  mapfile -t rows < <(find_boards)
+  n=${#rows[@]}
+  if   [ "$n" -eq 0 ]; then echo "no TIVA found" >&2; return 1
+  elif [ -n "$want" ]; then
+    for r in "${rows[@]}"; do [ "${r%% *}" = "$want" ] && { echo "$r"; return; }; done
+    echo "TIVA_SERIAL=$want not plugged in" >&2; return 1
+  elif [ "$n" -eq 1 ]; then echo "${rows[0]}"
+  else
+    echo "$n boards plugged in; pick one with TIVA_SERIAL=<serial>:" >&2
+    for r in "${rows[@]}"; do echo "  ${r%% *}" >&2; done; return 1
+  fi
+}
+'''
+
+# list the commands
+default:
+    @just --list --unsorted
+
+# is the board there, and on which port right now
+detect:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    {{ _boards }}
+    rows=$(find_boards) || true
+    [ -n "$rows" ] || { echo "no TIVA on USB. Plug the DEBUG port (next to the power switch)."; exit 1; }
+    while read -r ser dir; do
+      echo "TIVA  serial $ser"
+      echo "  usb   $(usb_node "$dir")  $(stat -c '%A %U:%G' "$(usb_node "$dir")")"
+      echo "  tty   $(tty_of "$ser" || echo '(none)')"
+      echo "  port  $(basename "$dir")   # changes when you replug; nothing here depends on it"
+    done <<< "$rows"
+
+# block until a board shows up (default 60 s) -- `just wait && just flash`
+wait seconds="60":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    {{ _boards }}
+    for _ in $(seq {{ seconds }}0); do
+      [ -n "$(find_boards)" ] && { echo "board present"; exit 0; }
+      sleep 0.1
+    done
+    echo "timed out after {{ seconds }}s waiting for a TIVA" >&2; exit 1
+
+# compile everything
+build:
+    @make -C {{ fw }}
+
+# compile one target: blink | steppers
+build-one target:
+    @make -C {{ fw }} {{ target }}
+
+# build + flash. waits for the board, retries once, survives a replug
+flash target="blink":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    {{ _boards }}
+    make -C {{ fw }} {{ target }}
+    bin="{{ fw }}/build/{{ target }}.bin"
+    for attempt in 1 2 3; do
+      if [ -z "$(find_boards)" ]; then
+        echo "waiting for the board..."
+        for _ in $(seq 300); do [ -n "$(find_boards)" ] && break; sleep 0.1; done
+      fi
+      row=$(pick) || exit 1
+      ser=${row%% *}
+      echo "flashing {{ target }} to $ser (attempt $attempt)"
+      if lm4flash -s "$ser" "$bin"; then echo "done"; exit 0; fi
+      echo "retrying in 1 s -- if it keeps failing, tap RESET and run again" >&2
+      sleep 1
+    done
+    exit 1
+
+# the two targets, spelled out
+blink: (flash "blink")
+steppers: (flash "steppers")
+
+# open the serial console, finding the port by serial number not by number
+monitor baud="115200":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    {{ _boards }}
+    row=$(pick); ser=${row%% *}
+    dev=$(tty_of "$ser")
+    [ -n "$dev" ] || { echo "board found but no serial port; is the VCP enabled?" >&2; exit 1; }
+    echo "$dev @ {{ baud }}   (ctrl-a ctrl-x to quit)"
+    picocom -b {{ baud }} "$dev"
+
+# pulse RESET over the debug probe (lm4flash cannot, openocd can)
+reset:
+    @openocd -f board/ek-tm4c123gxl.cfg -c "init; reset run; shutdown" 2>&1 | tail -3
+
+# why isn't it working
+doctor:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    {{ _boards }}
+    ok=0
+    for t in arm-none-eabi-gcc make lm4flash; do
+      if command -v $t >/dev/null; then echo "ok    $t"; else echo "MISSING $t -- run: nix develop .#firmware"; ok=1; fi
+    done
+    rows=$(find_boards) || true
+    if [ -z "$rows" ]; then
+      echo "MISSING board. Check: DEBUG port (not DEVICE), the POWER/DEBUG switch set to DEBUG, cable is data not charge-only."
+      ok=1
+    else
+      while read -r ser dir; do
+        node=$(usb_node "$dir")
+        echo "ok    board $ser at $node"
+        if [ -w "$node" ]; then echo "ok    writable"; else
+          echo "MISSING write permission on $node -- add the udev rule in firmware/README.md"; ok=1; fi
+      done <<< "$rows"
+    fi
+    exit $ok
+
+clean:
+    @make -C {{ fw }} clean
