@@ -142,5 +142,47 @@ doctor:
     fi
     exit $ok
 
+# check it is safe to unplug, and say what is holding it if not
+eject:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    {{ _boards }}
+    rows=$(find_boards) || true
+    [ -n "$rows" ] || { echo "nothing plugged in -- already ejected"; exit 0; }
+    while read -r ser dir; do
+      echo "TIVA $ser"
+      busy=0
+      dev=$(tty_of "$ser" || true)
+      # anything holding the serial port? (picocom, screen, a python session...)
+      if [ -n "$dev" ]; then
+        for fd in /proc/[0-9]*/fd/*; do
+          tgt=$(readlink "$fd" 2>/dev/null || true)
+          [ "$tgt" = "$dev" ] || continue
+          pid=${fd#/proc/}; pid=${pid%%/*}
+          echo "  BUSY  $dev held by pid $pid ($(cat /proc/$pid/comm 2>/dev/null || echo ?))"
+          busy=1
+        done
+      fi
+      # a flash or debug session in flight?
+      for proc in lm4flash openocd arm-none-eabi-gdb; do
+        if pgrep -x "$proc" >/dev/null 2>&1; then
+          echo "  BUSY  $proc is running (pid $(pgrep -x $proc | tr '\n' ' '))"; busy=1
+        fi
+      done
+      if [ "$busy" -ne 0 ]; then
+        echo "  -> close those first (picocom quits with ctrl-a ctrl-x), then run just eject again"
+        exit 1
+      fi
+      echo "  ok    no process holds $dev"
+      echo "  ok    no flash or debug session running"
+      echo "  note  the ICDI has no write cache, so there is nothing to flush."
+      echo "        Flash is already committed; the MCU keeps running on USB power"
+      echo "        until you pull the cable. Safe to unplug."
+      echo
+      echo "  Before unplugging with motors wired: the MCU dies but the DRV8825s"
+      echo "  hold their last coil state as long as VMOT is live, so the platform"
+      echo "  stays put. Cutting VMOT instead frees the motors and it will drop."
+    done <<< "$rows"
+
 clean:
     @make -C {{ fw }} clean
