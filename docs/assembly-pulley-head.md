@@ -9,10 +9,13 @@ every edit below. The yoke and wheel are new; the frame layout, plate holes and 
 bit-identical, so nothing you have cut or drilled is affected.
 
 ```
-nix develop
-uv pip install shapely ezdxf        # frame_v2.py needs these; they are not in pyproject yet
-cd hardware/CAD/cdpr_frame_v2 && uv run python frame_v2.py     # writes out_v2/
+cd hardware/CAD/cdpr_frame_v2
+uv run python frame_v2.py          # writes out_v2/
 ```
+
+direnv loads the dev shell on `cd`, so there is nothing to activate. `frame_v2.py` also needs
+`shapely` and `ezdxf`, which are installed in `.venv` but not yet declared in `pyproject.toml` —
+`uv add shapely ezdxf` when you get a moment.
 
 ## What goes into one head
 

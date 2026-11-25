@@ -4,14 +4,14 @@ Bare metal — no TivaWare. TI's SDK needs a login, so it can't be fetched repro
 Everything here is register-level against the TM4C123GH6PM datasheet, in about 400 lines.
 
 ```
-nix develop .#firmware
-just                 # list commands
+just                 # list commands  (direnv loads the shell when you cd in)
 just doctor          # toolchain + board check, says what is missing
 just flash blink     # stage 1: prove toolchain + board
 just flash steppers  # stage 2: four cables moving
 just monitor         # serial console
 ```
 
+If `just: command not found`, direnv has not loaded: run `direnv allow` once in the repo root.
 `just` works from anywhere in the repo and finds the board by its USB VID:PID every time, so
 moving it to a different port, or replugging mid-session, changes nothing. `just flash` waits
 for the board to appear and retries. With two LaunchPads plugged in it asks which, and
