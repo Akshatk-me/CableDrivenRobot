@@ -8,7 +8,7 @@
      axis 1   DIR PB5   STEP PB0
      axis 2   DIR PB1   STEP PE4
      axis 3   DIR PE5   STEP PB4
-     axis 4   DIR PA6   STEP PA7
+     axis 4   DIR PA5   STEP PA6
      ~ENABLE  strapped to PD1 (0 V) at the drivers, so PE1 is unused and left
               as an input. See EN_HARDWIRED in steppers.h.
      3V3 OUT  PD0, driven permanently high as the logic-high source for every
@@ -46,10 +46,10 @@
 typedef struct { uint32_t port; uint8_t bit; } pin_t;
 
 static const pin_t STEP_PIN[N_AXES] = {
-    { GPIOB, 1u << 0 }, { GPIOE, 1u << 4 }, { GPIOB, 1u << 4 }, { GPIOA, 1u << 7 },
+    { GPIOB, 1u << 0 }, { GPIOE, 1u << 4 }, { GPIOB, 1u << 4 }, { GPIOA, 1u << 6 },
 };
 static const pin_t DIR_PIN[N_AXES] = {
-    { GPIOB, 1u << 5 }, { GPIOB, 1u << 1 }, { GPIOE, 1u << 5 }, { GPIOA, 1u << 6 },
+    { GPIOB, 1u << 5 }, { GPIOB, 1u << 1 }, { GPIOE, 1u << 5 }, { GPIOA, 1u << 5 },
 };
 
 /* A cable that pays OUT is + ; flip an entry if a motor turns the wrong way. */

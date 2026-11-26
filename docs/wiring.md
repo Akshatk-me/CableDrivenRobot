@@ -13,7 +13,7 @@ before cutting wire. Everything else comes from the source.
 | 1 (-x,-y) | `PB5` | `PB0` | top-right |
 | 2 (+x,-y) | `PB1` | `PE4` | top-right |
 | 3 (+x,+y) | `PE5` | `PB4` | top-right |
-| 4 (-x,+y) | `PA6` | `PA7` | top-right |
+| 4 (-x,+y) | `PA5` | `PA6` | top-right |
 | all | `PD0` = **3.3 V out**, driven high | | top-left |
 | all | `PD1` = **0 V ref**, driven low + ENBL strap | | top-left |
 | all | **GND** (real ground, for driver GND pins) | | top-left or bottom-right |
@@ -28,7 +28,7 @@ top-right block, left to right as you look at the board:
 ```
   PA7      PA6      PA5      PB4      PE5      PE4      PB1      PB0      PB5      3.3V  
 -------- -------- -------- -------- -------- -------- -------- -------- -------- --------
- STEP 4   DIR 4      .      STEP 3   DIR 3    STEP 2   DIR 2    STEP 1   DIR 1     3V3   
+   .      STEP 4   DIR 4    STEP 3   DIR 3    STEP 2   DIR 2    STEP 1   DIR 1     3V3   
 ```
 
 top-left block:
