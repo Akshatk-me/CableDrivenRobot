@@ -31,5 +31,13 @@ Keep scanned bills in `hardware/bills/`.
 | 23 | ~~Flat washer, M8~~ | Not used on the swivel: it would cost 1.6 mm of thread in the nut, and anything reaching ø18 locks the bearing. Only for the wheel axle, optional | — | — | dropped | 0 | — |
 | 24 | Bolt + nyloc nut | M3 × 25 — cable keeper pins, 2 per pulley | 8 + 8 | Lohar Chawl | need | | |
 | 25 | Screw + nut | M4 × 18 + M4 nut — housing ears into the 8 mm top plate, 3 per head | 12 + 12 | Lohar Chawl | need | | |
+| 26 | Micro servo | **SG90**, or **MG90S** if stocked (same 9 g and same footprint, metal gears, 2.2 vs 1.8 kgf·cm — take it). Must come **with its horn and its 3 screws**: those are the only fasteners the gripper needs | 1 + 1 spare | Mangaldeep | need | | |
+| 27 | Gripper: base + jaws, or base + gate | 3D printed, `hardware/CAD/gripper.py`. Print `fit_gauge` first — the horn pocket is clone-dependent (`docs/assembly-gripper.md`) | 1 set | Printed | need | 0 | — |
+| 28 | Screw + nut | M3 × 10 + M3 nut — gripper flange up into the platform plate, 4 off | 4 + 4 | Lohar Chawl | need | | |
+| 29 | Bicycle inner tube offcut | Two 0.6 × 11.6 mm pads into the jaw recesses; worth +60% grip force. Any puncture-repair scrap | 1 | Cycle shop / scrap | need | 0 | — |
 
 **Total purchased:** ₹ ____ / 5,000 (C-01)
+
+Items 26–29 are the **servo gripper**, which is an alternative to the electromagnet (item 12), not an
+addition to it. D-12 is still ADR-0007's electromagnet; `docs/assembly-gripper.md` gives the servo
+option measured numbers so the two can be compared before D-12 is settled. Buy one or the other.

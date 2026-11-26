@@ -17,6 +17,7 @@ Lectures/
 # Generated CAD exports -- rebuild with `python3 frame_v2.py`
 hardware/CAD/cdpr_frame_v2/out_v2/
 hardware/CAD/cdpr_pulley_stl/
+hardware/CAD/gripper_stl/
 
 # direnv
 .direnv/

@@ -1,24 +1,52 @@
 #include "tm4c123.h"
 #include "steppers.h"
 
-/* ---- wiring (see firmware/README.md for the terminal-block map) -------------
-   STEP  axis 0..3 : PB0 PB1 PB4 PB5     all on one terminal block
-   DIR   axis 0..3 : PD0 PD1 PD2 PD3     all on one terminal block
-   ~ENABLE (shared): PE1
-   PD0/PD1 are bridged to PB6/PB7 by R9/R10 on the LaunchPad, so do not also
-   use PB6 or PB7 unless you lift those resistors. ------------------------- */
-#define STEP_PORT GPIOB
-#define DIR_PORT  GPIOD
+/* ---- wiring -----------------------------------------------------------
+   STEP and DIR are paired per axis so each driver takes one two-wire run from
+   adjacent terminals. All eight sit on the top-right block, 3.3 V at its end.
+
+     axis 1   DIR PB5   STEP PB0
+     axis 2   DIR PB1   STEP PE4
+     axis 3   DIR PE5   STEP PB4
+     axis 4   DIR PA6   STEP PA7
+     ~ENABLE  PE1, shared by all four (top-left block)
+
+   Note the pairs are adjacent but neighbouring terminals across a pair
+   boundary belong to different axes (… PE4 | PB1 PB0 | PB5 …), so label the
+   looms. This pinout touches no breakout connector: J5/J6 (PD0, PF0-PF4),
+   J7 (PC5/PC6) and J8 (PD6/PD7) are all left free, as are PA0/PA1 for the
+   debug UART, PC0-PC3 for JTAG, and PB6/PB7 (bridged to PD0/PD1 by R9/R10).
+   ---------------------------------------------------------------------- */
 #define EN_PORT   GPIOE
 #define EN_PIN    (1u << 1)
 
-static const uint8_t STEP_BIT[N_AXES] = { 1u << 0, 1u << 1, 1u << 4, 1u << 5 };
-static const uint8_t DIR_BIT[N_AXES]  = { 1u << 0, 1u << 1, 1u << 2, 1u << 3 };
-static const uint8_t STEP_MASK = (1u << 0) | (1u << 1) | (1u << 4) | (1u << 5);
-static const uint8_t DIR_MASK  = 0x0Fu;
+typedef struct { uint32_t port; uint8_t bit; } pin_t;
+
+static const pin_t STEP_PIN[N_AXES] = {
+    { GPIOB, 1u << 0 }, { GPIOE, 1u << 4 }, { GPIOB, 1u << 4 }, { GPIOA, 1u << 7 },
+};
+static const pin_t DIR_PIN[N_AXES] = {
+    { GPIOB, 1u << 5 }, { GPIOB, 1u << 1 }, { GPIOE, 1u << 5 }, { GPIOA, 1u << 6 },
+};
 
 /* A cable that pays OUT is + ; flip an entry if a motor turns the wrong way. */
 static const int8_t DIR_SIGN[N_AXES] = { +1, +1, +1, +1 };
+
+/* STEP pins now span three ports, so the ISR pulses one masked write per port
+   rather than one for the lot. Built once at init. */
+static uint32_t s_port[N_AXES];       /* distinct ports carrying a STEP pin */
+static uint8_t  s_portmask[N_AXES];   /* all STEP bits on that port */
+static uint8_t  s_axis_port[N_AXES];  /* index into the two above, per axis */
+static int      s_nports;
+
+static void pin_out(pin_t p)
+{
+    gpio_enable_port(p.port);
+    GPIO_AMSEL(p.port) &= ~(uint32_t)p.bit;
+    GPIO_AFSEL(p.port) &= ~(uint32_t)p.bit;
+    GPIO_DIR(p.port)   |=  (uint32_t)p.bit;
+    GPIO_DEN(p.port)   |=  (uint32_t)p.bit;
+}
 
 static volatile int32_t  g_pos[N_AXES];      /* absolute steps; 0 = the homed pose */
 static volatile int32_t  g_target[N_AXES];
@@ -31,23 +59,26 @@ static volatile bool     g_ctrl_due;
 static void set_dir_pin(int i, int8_t dir)
 {
     bool level = (dir * DIR_SIGN[i]) > 0;
-    GPIO_DATA(DIR_PORT, DIR_BIT[i]) = level ? DIR_BIT[i] : 0;
+    GPIO_DATA(DIR_PIN[i].port, DIR_PIN[i].bit) = level ? DIR_PIN[i].bit : 0;
 }
 
 void steppers_init(void)
 {
-    gpio_enable_port(STEP_PORT);
-    gpio_enable_port(DIR_PORT);
+    s_nports = 0;
+    for (int i = 0; i < N_AXES; i++) {
+        pin_out(STEP_PIN[i]);
+        pin_out(DIR_PIN[i]);
+        int k = 0;
+        while (k < s_nports && s_port[k] != STEP_PIN[i].port) k++;
+        if (k == s_nports) { s_port[k] = STEP_PIN[i].port; s_portmask[k] = 0; s_nports++; }
+        s_portmask[k] |= STEP_PIN[i].bit;
+        s_axis_port[i] = (uint8_t)k;
+    }
+    for (int k = 0; k < s_nports; k++) GPIO_DATA(s_port[k], s_portmask[k]) = 0;
+
     gpio_enable_port(EN_PORT);
-
-    GPIO_AMSEL(STEP_PORT) &= ~STEP_MASK;  GPIO_AFSEL(STEP_PORT) &= ~STEP_MASK;
-    GPIO_DIR(STEP_PORT)   |=  STEP_MASK;  GPIO_DEN(STEP_PORT)   |=  STEP_MASK;
-    GPIO_AMSEL(DIR_PORT)  &= ~DIR_MASK;   GPIO_AFSEL(DIR_PORT)  &= ~DIR_MASK;
-    GPIO_DIR(DIR_PORT)    |=  DIR_MASK;   GPIO_DEN(DIR_PORT)    |=  DIR_MASK;
-    GPIO_AMSEL(EN_PORT)   &= ~EN_PIN;     GPIO_AFSEL(EN_PORT)   &= ~EN_PIN;
-    GPIO_DIR(EN_PORT)     |=  EN_PIN;     GPIO_DEN(EN_PORT)     |=  EN_PIN;
-
-    GPIO_DATA(STEP_PORT, STEP_MASK) = 0;
+    GPIO_AMSEL(EN_PORT) &= ~EN_PIN;  GPIO_AFSEL(EN_PORT) &= ~EN_PIN;
+    GPIO_DIR(EN_PORT)   |=  EN_PIN;  GPIO_DEN(EN_PORT)   |=  EN_PIN;
     steppers_enable(false);
 
     STRELOAD = (F_CPU_HZ / ISR_HZ) - 1u;
@@ -69,7 +100,7 @@ void steppers_estop(void)
     g_estop = true;
     for (int i = 0; i < N_AXES; i++) { g_target[i] = g_pos[i]; g_rate[i] = 0; g_acc[i] = 0; }
     enable_irq();
-    GPIO_DATA(STEP_PORT, STEP_MASK) = 0;
+    for (int k = 0; k < s_nports; k++) GPIO_DATA(s_port[k], s_portmask[k]) = 0;
     /* drivers stay enabled on purpose: see the header */
 }
 
@@ -139,7 +170,8 @@ void steppers_move(const float delta_mm[N_AXES], float speed_mm_s)
 
 void SysTick_Handler(void)
 {
-    uint32_t fire = 0;
+    uint8_t fire[N_AXES] = { 0 };
+    bool any = false;
     g_ticks++;
     if (g_ticks % TICKS_PER_CTRL == 0) g_ctrl_due = true;
     if (g_estop) return;
@@ -150,14 +182,15 @@ void SysTick_Handler(void)
         g_acc[i] += g_rate[i];
         if (g_acc[i] >= 65536u) {
             g_acc[i] -= 65536u;
-            fire |= STEP_BIT[i];
+            fire[s_axis_port[i]] |= STEP_PIN[i].bit;
             g_pos[i] += (d > 0) ? +1 : -1;
+            any = true;
         }
     }
-    if (!fire) return;
+    if (!any) return;
 
-    GPIO_DATA(STEP_PORT, STEP_MASK) = fire;
+    for (int k = 0; k < s_nports; k++) GPIO_DATA(s_port[k], s_portmask[k]) = fire[k];
     /* DRV8825 needs >= 1.9 us high. ~3 us at 80 MHz, well inside the 50 us tick. */
     for (volatile int d = 0; d < 40; d++) { __asm volatile ("nop"); }
-    GPIO_DATA(STEP_PORT, STEP_MASK) = 0;
+    for (int k = 0; k < s_nports; k++) GPIO_DATA(s_port[k], s_portmask[k]) = 0;
 }
