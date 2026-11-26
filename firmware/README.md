@@ -40,12 +40,23 @@ Plug into the **DEBUG** micro-USB (the one by the power switch), not DEVICE. Che
 
 Four DRV8825s. Pins chosen to sit on as few terminal blocks as possible on your breakout.
 
-| Signal | Axis 0 | Axis 1 | Axis 2 | Axis 3 | Where |
-|---|---|---|---|---|---|
-| STEP | PB0 | PB1 | PB4 | PB5 | top-right block |
-| DIR | PD0 | PD1 | PD2 | PD3 | top-left block |
-| ~ENABLE | PE1 (all four share it) | | | | top-left block |
-| LED | PF1 red, PF2 blue, PF3 green — on the LaunchPad itself | | | | |
+| Axis | DIR | STEP | Where |
+|---|---|---|---|
+| 1  (−x,−y) | PB5 | PB0 | top-right block |
+| 2  (+x,−y) | PB1 | PE4 | top-right block |
+| 3  (+x,+y) | PE5 | PB4 | top-right block |
+| 4  (−x,+y) | PA6 | PA7 | top-right block |
+| all | ~ENABLE **PE1** | | top-left block |
+| all | **GND** top-left, **3.3 V** top-right | | |
+| LED | PF1 red, PF2 blue, PF3 green — on the LaunchPad itself | | |
+
+Each axis is a two-wire run from adjacent terminals. Watch the pair boundaries: the block
+reads `… PA7 PA6 | PA5 | PB4 PE5 | PE4 PB1 | PB0 PB5 …`, so terminals either side of a
+boundary belong to *different* axes. Label the looms.
+
+Axis numbering follows `sim/params.yaml`: cable 1 at the (−x,−y) corner, counter-clockwise
+from above. The pinout leaves every breakout connector free — J5/J6 (PD0, PF0–PF4),
+J7 (PC5/PC6), J8 (PD6/PD7) — so the DC-motor and encoder headers stay usable.
 
 Per driver, besides STEP/DIR/~EN:
 
@@ -63,8 +74,7 @@ Per driver, besides STEP/DIR/~EN:
 
 - **PA0/PA1** — UART0 to the debugger's virtual COM port.
 - **PC0–PC3** — JTAG. Use them and you lose the ability to flash the board.
-- **PD0/PD1 are bridged to PB6/PB7** by R9/R10 on the LaunchPad. We use PD0/PD1, so don't also
-  use PB6/PB7 unless you lift those resistors.
+- **PD0/PD1 are bridged to PB6/PB7** by R9/R10 on the LaunchPad. This pinout uses none of them.
 - **PF0 and PD7** are NMI pins and need a GPIOLOCK/GPIOCR unlock dance before they're GPIO.
   Nothing here uses them.
 
