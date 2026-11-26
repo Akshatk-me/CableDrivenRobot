@@ -1,285 +1,413 @@
 \documentclass[aspectratio=169, 11pt]{beamer}
 \input{preamble}
-% Figures are read from where they are generated -- nothing is duplicated here.
-\graphicspath{{figures/}{figures/cad/}{figures/photos/}{../images/}{../../sim/results/}}
+\graphicspath{{figures/}{figures/cad/}{figures/photos/}{figures/diagrams/}{../images/}{../../sim/results/}}
 
-\title{\textbf{Cable-Driven Parallel Robot}\\[0.2em]
-       \large Automatic pick-and-place over a 350\,$\times$\,350\,mm work area}
-\author{Akshat Kushwah}
-\institute{Mechatronic System Design --- Final Demonstration}
-\date{26 November 2026}
+% EDIT if the department or instructor's name differs.
+\newcommand{\dept}{Department of Mechanical Engineering}
+\newcommand{\instt}{Indian Institute of Technology Bombay}
 
 \begin{document}
 
 % ===========================================================================
 \begin{frame}[plain]
-  \titlepage
-  \vspace{-1.4em}
-  \begin{center}\footnotesize\color{slate}
-    4 cables \quad$\cdot$\quad 4 NEMA 17 \quad$\cdot$\quad TM4C123 bare metal
-    \quad$\cdot$\quad 3D-printed swivel pulley heads and gripper
-  \end{center}
+  \vfill\centering
+  {\color{ink}\Large\textbf{Pick and Place using a}}\\[0.25em]
+  {\color{ink}\Large\textbf{Cable-Driven Parallel Robot}}\\[0.8em]
+  {\color{line}\rule{0.45\textwidth}{0.8pt}}\\[0.8em]
+  {\color{slate}\normalsize Mechatronic System Design, final demonstration}\\[1.1em]
+  {\color{slate}\small Akshat Kushwah}\\[0.3em]
+  {\color{slate}\footnotesize \dept, \instt}\\[0.3em]
+  {\color{slate}\footnotesize Course instructor: Prof.\ Prasanna}\\[0.7em]
+  {\color{slate}\footnotesize 26 November 2026}
+  \vfill
 \end{frame}
 
 % ===========================================================================
-\begin{frame}{Motivation}{Why cables instead of rigid links}
-  \begin{columns}[T]
-    \begin{column}{0.55\textwidth}
-      \footnotesize
-      A serial arm reaching 350\,mm needs heavy links, and every joint motor
-      carries the ones beyond it. A \textbf{cable-driven parallel robot}
-      inverts that:
-      \begin{itemize}\footnotesize
-        \item All four motors sit \textbf{fixed on the frame}. Moving mass is
-              a plate plus payload --- about 280\,g.
-        \item Reach is set by where the pulleys bolt on, not by link length:
-              scaling costs extrusion, not torque.
-        \item Cables take tension only. Stiffness comes from pulling against
-              each other, so the structure is light and cheap.
-      \end{itemize}
-      \vspace{0.2em}
-      The trade: cables \textbf{cannot push}. Every cable must stay taut at all
-      times, and that one constraint drives nearly every decision here.
-    \end{column}
-    \begin{column}{0.43\textwidth}
-      \photo{4.3cm}{The assembled frame, front view --- all four corners and
-                    the platform hanging mid-workspace.}
-    \end{column}
-  \end{columns}
-\end{frame}
+\section{The idea}
 
-% ===========================================================================
-\begin{frame}{Objectives}{Requirements v2 --- what must be true, not how}
-  \centering\footnotesize
-  \begin{tabular}{@{}llll@{}}
-    \toprule
-    \textbf{ID} & \textbf{Requirement} & \textbf{Target} & \textbf{Stretch}\\
-    \midrule
-    R-01 & Work area on the surface         & 350 $\times$ 350\,mm & 450 $\times$ 450\,mm\\
-    R-02 & Lift clear of the surface        & $\geq$ 100\,mm       & ---\\
-    R-03 & Payload                          & 100\,g               & 250\,g\\
-    R-04 & Objects: rigid, within a cube    & 50\,mm cube          & ---\\
-    R-05 & Placement accuracy at the object & $\pm$5\,mm           & $\pm$2\,mm\\
-    R-06 & Cycle time, 300\,mm move         & $\leq$ 15\,s         & $\leq$ 8\,s\\
-    R-07 & Reliability of automatic cycles  & 9 of 10              & 19 of 20\\
-    R-08 & Safety: e-stop removes motor power & pass               & ---\\
-    \bottomrule
-  \end{tabular}
-  \vspace{0.6em}
-
-  {\footnotesize
-  \textbf{Constraints:} \;C-01 purchases $\leq$ \rupee5{,}000 with GST bills
-  \;$\cdot$\; C-02 controller must be the TIVA TM4C123
-  \;$\cdot$\; C-03 actuators are the lab's NEMA 17.\\[0.2em]
-  \textbf{Out of scope (v2):} platform orientation control, vision,
-  arbitrary object shapes.}
-\end{frame}
-
-% ===========================================================================
-\begin{frame}{Method}{Six blocks, clear interfaces --- so a fault localises}
-  \centering
-  \begin{tikzpicture}[
-      box/.style={draw=line, fill=mist, rounded corners=2pt, text width=1.95cm,
-                  align=center, font=\scriptsize, minimum height=0.95cm},
-      lbl/.style={font=\tiny\itshape, color=steel, inner sep=1pt},
-      ar/.style={-{Latex[length=1.8mm]}, draw=steel, thick}]
-    \node[box] (task)  {\textbf{1. Task layer}\\ pick/place list};
-    \node[box, right=0.72cm of task] (plan) {\textbf{2. Planner}\\ trapezoid profile};
-    \node[box, right=0.72cm of plan] (ik)   {\textbf{3. Inverse}\\ \textbf{kinematics}};
-    \node[box, right=0.72cm of ik]   (drv)  {\textbf{4. Drivers}\\ 4 $\times$ DRV8825};
-    \node[box, right=0.72cm of drv]  (plant){\textbf{5. Plant}\\ cables, platform};
-    \node[box, below=0.6cm of plant] (grip) {\textbf{6. Gripper}\\ SG90 / magnet};
-    \draw[ar] (task) -- node[lbl, above]{$x,y,z$} (plan);
-    \draw[ar] (plan) -- node[lbl, above]{$p(t)$}  (ik);
-    \draw[ar] (ik)   -- node[lbl, above]{$n_i(t)$}(drv);
-    \draw[ar] (drv)  -- node[lbl, above]{steps}   (plant);
-    \draw[ar] (task.south) |- (grip.west);
-    \draw[line, dashed] ([xshift=-0.3cm,yshift=0.45cm]plan.north west)
-      rectangle ([xshift=0.3cm,yshift=-0.45cm]ik.south east);
-    \node[lbl, above=0.48cm of $(plan.north)!0.5!(ik.north)$]
-      {\color{ink}runs ON the TM4C123 --- same code the simulation uses};
-  \end{tikzpicture}
-
-  \vspace{0.5em}
-  \begin{columns}[T]\footnotesize
-    \begin{column}{0.48\textwidth}
-      \textbf{Coordinate frame.} Origin at the centre of the frame floor,
-      $z$ up; cables 1--4 counter-clockwise from the $(-x,-y)$ corner. Every
-      document, drawing and source file uses this.
-    \end{column}
-    \begin{column}{0.48\textwidth}
-      \textbf{Open loop by decision (ADR-0006).} No platform sensor. Steppers
-      are commanded as position sources, so accuracy rests on not losing
-      steps --- hence the 70\,\% torque margin (D-10).
-    \end{column}
-  \end{columns}
-\end{frame}
-
-% ===========================================================================
-\begin{frame}{Method}{The cable length model is not a straight line}
-  \begin{columns}[T]
-    \begin{column}{0.48\textwidth}\footnotesize
-      A point-pulley model is wrong by millimetres at our scale, so the
-      inverse kinematics models the \textbf{swivel pulley} properly (ADR-0009):
-      \[\textstyle
-        L_i = \underbrace{r\,\varphi_i}_{\text{wrapped arc}}
-            + \underbrace{\lVert\, p + R\,b_i - E_i \rVert}_{\text{free span}}
-      \]
-      \begin{itemize}\footnotesize
-        \item $E_i$, the departure point on the wheel, itself depends on where
-              the platform is.
-        \item The yoke swivels about the \emph{incoming} cable axis, so
-              steering does not change the length below the wheel.
-        \item Solved on the microcontroller for all four cables, every tick.
-      \end{itemize}
-    \end{column}
-    \begin{column}{0.50\textwidth}
-      \centering
-      \includegraphics[height=5.0cm]{swivel-stack-section.png}\\[-0.2em]
-      {\tiny\color{slate}Section through the swivel stack: bracket, 608
-       bearing, yoke, grooved wheel.}
-    \end{column}
-  \end{columns}
-\end{frame}
-
-% ===========================================================================
-\begin{frame}{Fabrication --- our contribution}{Swivel pulley head: designed, not bought}
-  \begin{columns}[T]
-    \begin{column}{0.46\textwidth}\footnotesize
-      Off-the-shelf swivel pulleys were \textbf{dropped from the BOM}. Each
-      head is parametric CadQuery, built outward from the bearing:
-      \begin{itemize}\footnotesize
-        \item \textbf{608 bearings} at swivel and wheel --- seals removed,
-              because seal drag stalls the swivel at the 0.5\,N tensions we
-              actually run.
-        \item \textbf{Retention lip} so the race cannot walk out, with the
-              groove still centred on it.
-        \item \textbf{M3 keeper pins} across the groove mouth: without them a
-              slack cable climbs the flange and jams.
-        \item A printed \textbf{fit gauge} measures the printer's hole shrink
-              before six parts are committed.
-      \end{itemize}
-    \end{column}
-    \begin{column}{0.52\textwidth}
-      \centering
-      \includegraphics[height=5.0cm]{pulley_head_assembly.png}\\[-0.4em]
-      {\tiny\color{slate}Bracket, yoke, grooved wheel, two 608 bearings,
-       M8 swivel bolt, M3 keeper pins.}
-    \end{column}
-  \end{columns}
-\end{frame}
-
-% ===========================================================================
-\begin{frame}{Fabrication --- our contribution}{Printed parts, and the built head}
-  \centering
-  \includegraphics[height=3.5cm]{pulley_head_parts.png}
-  \vspace{0.4em}
-  \begin{columns}[T]
-    \begin{column}{0.48\textwidth}
-      \photo{2.5cm}{One head on a frame corner, cable in the groove.}
-    \end{column}
-    \begin{column}{0.48\textwidth}
-      \photo{2.5cm}{All four heads on the top plate, seen from below.}
-    \end{column}
-  \end{columns}
-\end{frame}
-
-% ===========================================================================
-\begin{frame}{Fabrication --- our contribution}{Winch drum and motor mount}
-  \begin{columns}[T]
-    \begin{column}{0.56\textwidth}
-      \centering\includegraphics[width=\linewidth]{drum_and_mount.png}
-    \end{column}
-    \begin{column}{0.42\textwidth}\footnotesize
-      \textbf{Drum.} 10\,mm radius with a true \textbf{helical groove} ---
-      12 turns at 1.0\,mm pitch --- so the cable lays in one layer and the
-      effective radius stays 9.85\,mm instead of growing with each wrap.
-      5\,mm D-bore, grub screw onto the flat, nut trap printed in.
-      \vspace{0.4em}
-
-      \textbf{Mount.} Puts the drum's cable exit \emph{directly under} the
-      swivel axis. That is what let the fairlead be deleted: the cable now
-      rises on the swivel axis by construction.
-    \end{column}
-  \end{columns}
+\begin{frame}{The idea}
   \vspace{0.2em}
-  \centering\photo{1.9cm}{A wound drum on its motor, and the four mounts on the frame.}
+  \bigfigh[6.0cm]{concept.png}{Four motors, four cables, one moving platform.
+    Change the four lengths together and it goes where you want.}
 \end{frame}
 
-% ===========================================================================
-\begin{frame}{Value addition}{SG90 gripper: 3 printed parts, 3 screws, nothing bought}
+% ---------------------------------------------------------------------------
+\begin{frame}{The machine}
   \begin{columns}[T]
-    \begin{column}{0.57\textwidth}
-      \centering\includegraphics[height=4.1cm]{gripper_assemblies.png}
+    \begin{column}{0.60\textwidth}
+      \includegraphics[width=\linewidth, trim=330 0 620 60, clip]{rig-01.jpg}
     \end{column}
-    \begin{column}{0.41\textwidth}\footnotesize
-      Two interchangeable front ends on one servo base.
-      \vspace{0.3em}
+    \begin{column}{0.36\textwidth}\small
+      \vspace{0.6em}
+      \begin{tabular}{@{}r@{\;}l@{}}
+        \textbf{top} & plate carrying the four\\
+                     & corner pulleys\\[0.4em]
+        \textbf{legs}& 2020 aluminium, 640\,mm\\
+                     & square, 600\,mm tall\\[0.4em]
+        \textbf{floor}& four motors, each with\\
+                     & a grooved spool\\[0.4em]
+        \textbf{centre}& controller and the\\
+                     & four stepper drivers\\
+      \end{tabular}
+      \vspace{0.9em}
 
-      \textbf{Two-finger.} Meshing involute sector gears driven straight off
-      the servo horn --- no linkage, no lash.
-      Opens \textbf{4.8--51.5\,mm}; \textbf{2.60\,N} per pad, holding 265\,g;
-      \textbf{30\,g} with the servo.
-      \vspace{0.3em}
-
-      \textbf{Hook + gate.} The beak carries the load and the gate only
-      latches, so a \textbf{brown-out mid-move cannot drop the payload}.
+      {\color{ink}Everything that is heavy stays
+       on the ground.}
     \end{column}
   \end{columns}
-  \vspace{0.3em}
-  {\footnotesize Assembly is a snap-fit pivot, a horn captured in a pocket, and
-   the servo's own three screws --- no bearings, no nuts, no glue.}
 \end{frame}
 
-% ===========================================================================
-\begin{frame}{Value addition}{Verified in CAD before anything was printed}
-  \begin{columns}[T]
-    \begin{column}{0.655\textwidth}
-      \centering\includegraphics[width=\linewidth]{gripper_parts.png}
-    \end{column}
-    \begin{column}{0.325\textwidth}
-      \photo{3.0cm}{The printed gripper, open and closed, holding a test object.}
-    \end{column}
-  \end{columns}
+% ---------------------------------------------------------------------------
+\begin{frame}{The job it has to do}
+  \centering\small
   \vspace{0.4em}
-  \footnotesize
-  The travel was swept and the moving parts boolean-intersected at every step.
-  That caught, \textbf{before any filament}: a mirrored gear meeting
-  tooth-on-tooth (a mirror maps a tooth at 0\textdegree\ to a tooth at
-  180\textdegree); a hub disc sitting \emph{outside} the root circle, filling
-  the spaces the mating tips sweep; and the jaw hubs fouling the mount flange.
-\end{frame}
+  Pick up a small object and put it down somewhere else, on its own, repeatedly.
+  \vspace{1.0em}
 
-% ===========================================================================
-\begin{frame}{Microcontroller}{TM4C123GH6PM --- bare metal, no vendor SDK}
   \begin{columns}[T]
-    \begin{column}{0.50\textwidth}\footnotesize
+    \begin{column}{0.40\textwidth}
+      \centering\includegraphics[height=3.9cm]{cad-assembly-pulleys.png}
+      \figcap{The frame as designed}
+    \end{column}
+    \begin{column}{0.44\textwidth}\small
+      \vspace{0.3em}
       \begin{tabular}{@{}ll@{}}
         \toprule
-        Part  & TM4C123GH6PM (EK-TM4C123GXL)\\
-        Core  & Cortex-M4F, 80\,MHz, FPU\\
-        Memory& 256\,kB flash / 32\,kB SRAM\\
-        Build & \texttt{arm-none-eabi-gcc}, \texttt{lm4flash}\\
-        Size  & $\approx$400 lines, register level\\
+        Area covered   & 350 $\times$ 350\,mm\\
+        Object         & fits in a 50\,mm cube\\
+        Weight         & 100\,g\\
+        Accuracy       & within 5\,mm\\
+        One cycle      & under 15\,s\\
+        Reliability    & 9 tries out of 10\\
         \bottomrule
       \end{tabular}
-      \vspace{0.4em}
+      \vspace{0.7em}
 
-      TivaWare needs a login, so it cannot be fetched reproducibly on NixOS.
-      Everything is written \textbf{against the datasheet}: clock tree, GPIO,
-      SysTick, UART.
-      \vspace{0.3em}
-
-      On the board: task list $\rightarrow$ trapezoidal planner $\rightarrow$
-      swivel-pulley IK $\rightarrow$ four step generators. The host sends only
-      targets.
-      \vspace{0.3em}
-
-      \textbf{0.2\,m/s at 1/16 microstepping needs 9.5\,kHz per driver}
-      ($\approx$38\,kHz total) --- found in simulation \emph{before} the
-      firmware was written.
+      Budget for parts: Rs.\,5{,}000.
     \end{column}
-    \begin{column}{0.48\textwidth}\footnotesize
+  \end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{Why cables and not an arm}
+  \centering\small
+  \vspace{0.5em}
+  \begin{tabular}{@{}lll@{}}
+    \toprule
+      & \textbf{Robot arm or gantry} & \textbf{Cable robot}\\
+    \midrule
+    What moves        & links, joints, motors  & a small plate, about 280\,g\\
+    Where the motors are & some ride along     & all four bolted down\\
+    Bigger workspace  & longer, heavier links  & longer cable\\
+    Cost              & high                   & low\\
+    The catch         & inertia                & a cable can only pull\\
+    \bottomrule
+  \end{tabular}
+  \vspace{1.0em}
+
+  {\color{ink}That last line is the whole problem. All four cables must stay
+   tight, all of the time.}
+\end{frame}
+
+% ===========================================================================
+\section{How it is controlled}
+
+\begin{frame}{How it moves}
+  \vspace{0.8em}
+  \noindent\makebox[\linewidth][c]{\includegraphics[width=0.97\textwidth]{how_it_moves.png}}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{The control chain}
+  \centering
+  \vspace{0.6em}
+  \begin{tikzpicture}[
+      box/.style={draw=line, fill=mist, rounded corners=2pt, text width=1.78cm,
+                  align=center, font=\scriptsize, minimum height=1.05cm,
+                  inner xsep=2pt},
+      lbl/.style={font=\tiny\itshape, color=steel, inner sep=1.5pt},
+      ar/.style={-{Latex[length=1.8mm]}, draw=steel, thick}]
+    \node[box] (task)  {\textbf{Where to go}\\ pick, place};
+    \node[box, right=0.62cm of task] (plan) {\textbf{How fast}\\ speed profile};
+    \node[box, right=0.62cm of plan] (ik)   {\textbf{How long}\\ four cable lengths};
+    \node[box, right=0.62cm of ik]   (drv)  {\textbf{How many}\\ motor steps};
+    \node[box, right=0.62cm of drv]  (plant){\textbf{It moves}};
+    \draw[ar] (task) -- (plan);
+    \draw[ar] (plan) -- node[lbl, above]{$p(t)$} (ik);
+    \draw[ar] (ik)   -- node[lbl, above]{$L_i(t)$} (drv);
+    \draw[ar] (drv)  -- (plant);
+    \draw[line, dashed] ([xshift=-0.32cm,yshift=0.5cm]plan.north west)
+      rectangle ([xshift=0.32cm,yshift=-0.5cm]drv.south east);
+    \node[lbl, align=center, above=0.5cm of $(plan.north)!0.5!(drv.north)$]
+      {\color{ink}all of this runs on the microcontroller,\\
+       and is the same code the simulation uses};
+  \end{tikzpicture}
+  \vspace{1.0em}
+
+  {\small Nothing measures where the platform actually is. The controller
+   counts steps and trusts them.}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{Step 1: plan the motion}
+  \begin{columns}[T]
+    \begin{column}{0.52\textwidth}
+      \centering\includegraphics[height=5.0cm]{profile.png}
+    \end{column}
+    \begin{column}{0.44\textwidth}\small
+      \vspace{1.0em}
+      Speed up, cruise, slow down. The planner gives a position for every
+      instant of the move.
+      \vspace{0.8em}
+
+      Simple, but the acceleration jumps instantly at each corner. The
+      platform hangs on cables, so a jump like that sets it swinging.
+      \vspace{0.8em}
+
+      {\color{ink}Smoothing this out is the obvious next improvement.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{Step 2: work out the cable lengths}
+  \begin{columns}[T]
+    \begin{column}{0.47\textwidth}
+      \centering\includegraphics[height=5.3cm]{ik.png}
+    \end{column}
+    \begin{column}{0.49\textwidth}\small
+      \vspace{1.0em}
+      For each point on the path, the controller computes how long each of the
+      four cables must be.
+      \vspace{0.8em}
+
+      The cable wraps part way around the pulley before running down, so the
+      length is the arc plus the straight part.
+      \vspace{0.8em}
+
+      {\color{ink}Pretending the pulley is a point would cost us a few
+       millimetres, and we are only allowed five.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{Step 3: turn lengths into steps}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \centering\includegraphics[width=\linewidth]{drum_and_mount.png}
+      \figcap{Grooved spool and its motor mount}
+    \end{column}
+    \begin{column}{0.48\textwidth}\small
+      \vspace{0.6em}
+      Each motor turns in fixed steps. One step lets out a known length of
+      cable, so a length becomes a step count.
+      \vspace{0.7em}
+
+      \begin{tabular}{@{}ll@{}}
+        \toprule
+        Steps per turn      & 200, split into 16 each\\
+        Spool radius        & 10\,mm\\
+        Cable per step      & about 0.02\,mm\\
+        At full speed       & 9{,}500 steps per second,\\
+                            & on each of four motors\\
+        \bottomrule
+      \end{tabular}
+      \vspace{0.7em}
+
+      {\color{ink}That rate is why the step pulses are generated by a timer
+       interrupt and not in the main loop.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{Why there is no feedback}
+  \begin{columns}[T]
+    \begin{column}{0.56\textwidth}\small
+      \vspace{0.5em}
+      A stepper moves a known amount each pulse. So long as it is never
+      overloaded, counting pulses tells you where you are, and no sensor is
+      needed.
+      \vspace{0.9em}
+
+      We size the motors so the worst demand is a small fraction of what they
+      can deliver.
+      \vspace{0.6em}
+
+      \begin{tabular}{@{}ll@{}}
+        \toprule
+        Torque the move needs & 11\,\% of available\\
+        Cable tension needed  & 2 to 3\,N of about 28\,N\\
+        \bottomrule
+      \end{tabular}
+      \vspace{0.9em}
+
+      {\color{clay}The risk: if a motor ever does slip, nothing notices.}
+    \end{column}
+    \begin{column}{0.40\textwidth}
+      \centering\includegraphics[width=\linewidth]{cad-assembly.png}
+      \figcap{Motors and spools on the base,\\ pulleys on the top plate}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ===========================================================================
+\section{What we built}
+
+\begin{frame}{What we designed and printed}
+  \centering
+  \includegraphics[height=3.0cm]{pulley_head_parts.png}
+  \vspace{0.4em}
+
+  \small
+  \begin{tabular}{@{}llp{5.6cm}@{}}
+    \toprule
+    \textbf{Part} & \textbf{Qty} & \textbf{Why we made it rather than bought it}\\
+    \midrule
+    Swivel pulley head  & 4 & Not available locally at this size and price\\
+    Winch drum          & 4 & Needs a groove at our cable pitch\\
+    Motor mount         & 4 & Puts the cable exit under the pulley axis\\
+    Platform and magnet mount & 1 & Size is a design variable, see later\\
+    \bottomrule
+  \end{tabular}
+  \vspace{0.5em}
+
+  {\small All of it is written as code, so changing one dimension regenerates
+   every affected part.}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{The pulley head}
+  \begin{columns}[T]
+    \begin{column}{0.34\textwidth}
+      \centering\includegraphics[height=3.5cm]{pulley_head_assembly.png}
+      \figcap{One head, assembled}
+    \end{column}
+    \begin{column}{0.62\textwidth}
+      \centering\includegraphics[height=3.5cm]{cad-assembly-pulleys.png}
+      \figcap{All four, on the underside of the top plate}
+    \end{column}
+  \end{columns}
+  \vspace{0.6em}
+  \small
+  The cable arrives from anywhere in the work area, so the wheel steers. Three
+  things we got wrong first time:
+  \begin{itemize}\small
+    \item Sealed bearings dragged too much to let it steer. We now remove the
+          seals.
+    \item A loose cable climbed off the wheel. Two pins across the groove fixed it.
+    \item Printed holes come out undersize, so we print a test gauge first.
+  \end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{The spool}
+  \begin{columns}[T]
+    \begin{column}{0.52\textwidth}
+      \includegraphics[width=\linewidth]{drum_and_mount.png}
+      \figcap{Grooved drum and motor mount}
+    \end{column}
+    \begin{column}{0.44\textwidth}\small
+      \vspace{0.8em}
+      The groove is a real helix, 12 turns at 1\,mm pitch.
+      \vspace{0.9em}
+
+      Without it the cable piles on itself, the effective radius grows with
+      every wrap, and the length paid out per step keeps changing.
+      \vspace{0.9em}
+
+      {\color{ink}With no sensor to catch that drift, the groove is doing real
+       work.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{Picking the object up}
+  \begin{columns}[T]
+    \begin{column}{0.46\textwidth}\small
+      \vspace{0.4em}
+      A 12\,V electromagnet, switched by one pin through a MOSFET. Each object
+      carries a steel washer.
+      \vspace{0.6em}
+
+      {\footnotesize\begin{tabular}{@{}ll@{}}
+        \toprule
+        Rated holding force & 3\,kgf, about 29\,N\\
+        Supply, current     & 12\,V, roughly 0.3\,A\\
+        Payload we need     & 100\,g, about 1\,N\\
+        \bottomrule
+      \end{tabular}}
+      \vspace{0.6em}
+
+      Thirty times the force we need, so {\color{ink}the weak link is the glue
+      under the washer}, not the magnet.
+      \vspace{0.6em}
+
+      We chose it over a gripper because {\color{ink}four cables cannot stop
+      the platform turning}. A magnet does not care which way it faces. Jaws do.
+    \end{column}
+    \begin{column}{0.50\textwidth}
+      \centering\includegraphics[height=4.8cm]{cad-assembly.png}
+      \figcap{The assembly the magnet hangs inside}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{The electronics}
+  \begin{columns}[T]
+    \begin{column}{0.44\textwidth}
+      \centering\includegraphics[height=5.4cm]{rig-03.jpg}
+    \end{column}
+    \begin{column}{0.52\textwidth}\small
+      \vspace{0.5em}
+      \begin{tabular}{@{}ll@{}}
+        \toprule
+        Controller    & TIVA TM4C123GH6PM\\
+        Drivers       & DRV8825, one per motor\\
+        Motors        & NEMA 17, four\\
+        Motor supply  & 12\,V, separate from logic\\
+        Stop          & button cuts motor power\\
+        \bottomrule
+      \end{tabular}
+      \vspace{0.9em}
+
+      Three things that cost us an afternoon each:
+      \begin{itemize}\small
+        \item A driver with two pins left floating does nothing, silently.
+        \item Each driver needs its own capacitor, not a shared one.
+        \item Get the motor coil pairs wrong and it buzzes instead of turning.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{The controller}
+  \begin{columns}[T]
+    \begin{column}{0.50\textwidth}\small
+      \vspace{0.4em}
+      \begin{tabular}{@{}ll@{}}
+        \toprule
+        Chip     & TM4C123GH6PM, Cortex-M4F\\
+        Clock    & 80\,MHz\\
+        Firmware & about 400 lines, no vendor library\\
+        \bottomrule
+      \end{tabular}
+      \vspace{0.9em}
+
+      Written straight against the datasheet. The vendor library needs an
+      account to download, which would have made the build impossible to
+      repeat on another machine.
+      \vspace{0.9em}
+
+      The laptop sends only a target coordinate. Everything else, the speed
+      profile, the cable lengths and the step pulses, happens on the board.
+    \end{column}
+    \begin{column}{0.46\textwidth}\footnotesize
+      \resizebox{\linewidth}{!}{%
       \begin{tabular}{@{}llll@{}}
         \toprule
         Axis & Corner & DIR & STEP\\
@@ -289,257 +417,219 @@
         3 & $(+x,+y)$ & \texttt{PE5} & \texttt{PB4}\\
         4 & $(-x,+y)$ & \texttt{PA5} & \texttt{PA6}\\
         \midrule
-        all & 3.3\,V & \multicolumn{2}{l}{\texttt{PD0} $\to$ RST, SLP, M2}\\
-        all & 0\,V   & \multicolumn{2}{l}{\texttt{PD1} $\to$ ENBL}\\
-        --- & e-stop & \multicolumn{2}{l}{\texttt{PF4} (on-board SW1)}\\
+        all & 3.3\,V & \multicolumn{2}{l}{\texttt{PD0} to RST, SLP, M2}\\
+        all & 0\,V   & \multicolumn{2}{l}{\texttt{PD1} to ENBL}\\
+            & e-stop & \multicolumn{2}{l}{\texttt{PF4}, on-board SW1}\\
+            & magnet & \multicolumn{2}{l}{a spare pin to the MOSFET gate}\\
         \bottomrule
-      \end{tabular}
-      \\[0.2em]{\tiny\color{slate}Generated from the firmware source, so it
-      cannot drift from the code.}
-      \vspace{0.3em}
-
-      \photo{2.1cm}{The LaunchPad and four DRV8825s wired up.}
+      \end{tabular}}
+      \figcap{Generated from the firmware source, so it cannot disagree with
+              the code.}
     \end{column}
   \end{columns}
 \end{frame}
 
-% ===========================================================================
-\begin{frame}{Actuators and sensors}{Specifications and datasheets}
-  \footnotesize
-  \begin{tabular}{@{}p{2.4cm}p{5.3cm}p{4.4cm}@{}}
+% ---------------------------------------------------------------------------
+\begin{frame}{Specifications and datasheets}
+  \scriptsize
+  \begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.3cm}>{\raggedright\arraybackslash}p{7.2cm}>{\raggedright\arraybackslash}p{3.6cm}@{}}
     \toprule
-    \textbf{Device} & \textbf{Specification as used} & \textbf{Datasheet}\\
+    \textbf{Device} & \textbf{Rated specification} & \textbf{Datasheet}\\
     \midrule
-    TM4C123GH6PM & Cortex-M4F 80\,MHz; 3.3\,V GPIO; step/dir on 8 pins
+    Controller\newline TM4C123GH6PM
+      & Cortex-M4F, 80\,MHz, 256\,kB flash, 32\,kB SRAM, 3.3\,V GPIO
       & TI \href{https://www.ti.com/lit/ds/symlink/tm4c123gh6pm.pdf}{\texttt{tm4c123gh6pm.pdf}}\\
-    DRV8825 $\times$ 4 & 1/16 microstep; ENBL low; 12\,V VMOT, 100\,\textmu F local
+    Driver, four\newline DRV8825
+      & 8.2 to 45\,V, up to 2.2\,A per phase, microstep to 1/32.
+        Used at 12\,V, 1/16, current limit set by $V_{\mathrm{ref}}$
       & TI \href{https://www.ti.com/lit/ds/symlink/drv8825.pdf}{\texttt{drv8825.pdf}}\\
-    NEMA 17 $\times$ 4 & 200 steps/rev; torque \alert{assumed 0.4\,N\,m};
-        demand is 11\,\% of it, 178\,rpm at 0.2\,m/s
-      & \alert{Model to be read off the label}\\
-    SG90 / MG90S & 4.8\,V; 1.8 / 2.2\,kgf\,cm; $\pm$26\textdegree\ of travel used
-      & \href{https://www.towerpro.com.tw/product/sg90-7/}{towerpro.com.tw} (SG90)\\
-    608RS $\times$ 8 & 8 $\times$ 22 $\times$ 7\,mm, \textbf{seals out, degreased}
-      & Standard 608, ISO 15\\
-    PE braid & 0.3--0.5\,mm; $EA$ \alert{assumed 3000\,N} & \alert{EXP-01 pending}\\
+    Motor, four\newline NEMA 17 (17HS4401 class)
+      & 1.8\textdegree\ per step, 200 steps per turn, 1.7\,A per phase,
+        0.40\,N\,m holding torque, 42\,mm frame, bipolar 4-wire
+      & Motion King 17HS series\\
+    End effector\newline Electromagnet
+      & 12\,V DC, \textbf{3\,kgf} rated holding force, about 0.3\,A, 25\,mm face.
+        Switched by a logic-level MOSFET with a 1N4007 across the coil
+      & Supplier rating\\
+    Supply & 12\,V SMPS, 5\,A, separate from the USB logic supply & \\
+    Bearings, eight & 608RS, 8 $\times$ 22 $\times$ 7\,mm, seals removed and
+        degreased. Rated load is a thousand times ours & Standard 608\\
+    Cable & Braided PE, 0.4\,mm, about 20\,kgf rated break & \alert{Stiffness
+        $EA$ still to be measured}\\
     \bottomrule
   \end{tabular}
   \vspace{0.5em}
 
-  \textbf{Sensors: none in the control loop} --- a decision (ADR-0006), not an
-  omission. The only inputs are the e-stop (\texttt{PF4}) and USB serial.
-  \textbf{Consequence:} a lost step is invisible to the controller, which is
-  why R-05 is measured rather than claimed.
+  {\footnotesize These are \textbf{rated} figures from the suppliers. The one
+   number we still have to measure ourselves is the cable stiffness, because
+   it is the only one the swing prediction depends on.
+   \textbf{There are no sensors}: the controller's only inputs are the stop
+   button and the USB cable.}
 \end{frame}
 
 % ===========================================================================
-\begin{frame}{Results --- statics}{Where can the platform actually be held?}
+\section{What the simulation told us}
+
+\begin{frame}{Can it even hold the platform there?}
   \centering
-  \includegraphics[height=3.9cm]{01_slack_margin.png}\hfill
-  \includegraphics[height=3.9cm]{02_mass_needed.png}
-  \vspace{0.3em}
-
-  \footnotesize
-  \textbf{The binding limit is the slackest cable, not motor torque} --- peak
-  static tension is 2--3\,N against 28\,N available.
-  \begin{itemize}\footnotesize
-    \item Pulleys at 570\,mm cover \textbf{49--64\,\%} of the R-01 area at
-          $T_{\min}=0.5$\,N; at 300\,mm, \textbf{100\,\%}.
-    \item Slack margin is \emph{exactly} proportional to moving mass, so the
-          empty return trip binds --- and ballast genuinely fixes \emph{this}
-          one (0.09\,kg at 300\,mm).
-  \end{itemize}
+  \includegraphics[height=4.0cm]{01_slack_margin.png}\hfill
+  \includegraphics[height=4.0cm]{02_mass_needed.png}
+  \takeaway{The limit is the loosest cable, not motor power. Lower the pulleys
+            and the whole area works.}
 \end{frame}
 
-% ===========================================================================
-\begin{frame}{Results --- dynamics}{What a move does to the tensions}
+% ---------------------------------------------------------------------------
+\begin{frame}{What a move does to the cables}
   \centering
-  \includegraphics[height=3.8cm]{03a_cycle_timeseries.png}\hfill
-  \includegraphics[height=3.8cm]{03b_accel_sweep.png}
-  \vspace{0.3em}
-
-  \footnotesize
-  \begin{itemize}\footnotesize
-    \item Tensions \textbf{jump at every change of acceleration} --- a
-          trapezoid switches acceleration instantly, and those steps are what
-          will excite swing.
-    \item \textbf{The worst moment is standing still} at the pick point.
-          Statics, not acceleration, is the limit up to 4\,m/s$^2$.
-    \item Past $\approx$1\,m/s$^2$ cycle time barely improves:
-          \textbf{7--8\,s} per cycle including a 2\,s dwell --- inside R-06.
-          Peak torque demand is \textbf{11\,\%} of available.
-  \end{itemize}
+  \includegraphics[height=4.0cm]{03a_cycle_timeseries.png}\hfill
+  \includegraphics[height=4.0cm]{03b_accel_sweep.png}
+  \takeaway{Tension jumps every time the acceleration changes. The hardest
+            moment is standing still at the pick point.}
 \end{frame}
 
-% ===========================================================================
-\begin{frame}{Results --- the headline finding}{Four cables cannot hold the platform level}
+% ---------------------------------------------------------------------------
+\begin{frame}{The thing we did not expect}
   \centering
   \includegraphics[height=3.6cm]{04a_tilt_and_error.png}\hfill
   \includegraphics[height=3.6cm]{04b_mode_frequencies.png}
-  \vspace{0.2em}
-
-  \footnotesize
-  Equilibrium needs \textbf{six} equations satisfied; there are only
-  \textbf{four} tensions. Off-centre, no tension set balances all six with the
-  platform level, so it rotates until gravity on the offset centre of mass
-  takes up the slack: $Mgd = 0.083$\,N\,m against leftover moments of
-  0.04--0.17\,N\,m.
-  \begin{itemize}\footnotesize
-    \item Tilt \textbf{10--25\textdegree} $\Rightarrow$ object error
-          \textbf{8.7--10.0\,mm}, against R-05's $\pm$5\,mm. Tilt is
-          \textbf{independent of mass}, so ballast cannot fix it.
-    \item A \emph{square} attachment inside the square pulley rectangle is
-          \textbf{singular} ($\sigma_1/\sigma_4 = 1484$) $\Rightarrow$
-          ADR-0010: small, non-square 70 $\times$ 35\,mm, tilt corrected in firmware.
-  \end{itemize}
-\end{frame}
-
-% ===========================================================================
-\begin{frame}{Results --- design trade-offs}{Both knobs point the same way}
-  \centering
-  \includegraphics[width=0.545\textwidth]{05a_slide_tilt_error.png}\hfill
-  \includegraphics[width=0.405\textwidth]{05b_slide_design_tradeoff.png}
   \vspace{0.3em}
 
-  \footnotesize
-  \begin{itemize}\footnotesize
-    \item \textbf{Attachment size:} error grows with it --- 70 $\times$ 35 gives
-          9.9\,mm, 140 $\times$ 70 gives 51.5\,mm. Small wins.
-    \item \textbf{Payload drop:} a longer drop cuts the tilt \emph{angle}
-          (15\textdegree$\to$4\textdegree) but lengthens the lever --- error
-          grows 3.6$\to$15.3\,mm and the free mode slows 3.0$\to$1.1\,Hz.
-          Short wins, twice.
-    \item Both are \textbf{geometric}: no control law removes them, and neither
-          depends on the unmeasured cable stiffness.
+  \small
+  Holding something level takes six conditions. Four cables give four knobs.
+  Off centre, the sums cannot be made to work, so the platform tilts until
+  gravity makes up the difference.
+  \vspace{0.3em}
+
+  {\color{ink}It tilts 10 to 25 degrees, which puts the object about 9\,mm off
+   target. We are allowed 5\,mm. Adding weight does not help.}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{So we changed the platform}
+  \centering
+  \includegraphics[width=0.52\textwidth]{05a_slide_tilt_error.png}\hfill
+  \includegraphics[width=0.40\textwidth]{05b_slide_design_tradeoff.png}
+  \vspace{0.3em}
+
+  \small
+  \begin{itemize}\small
+    \item Make the attachment rectangle \textbf{small}, and deliberately
+          \textbf{not square}. A square one turns out to be a special case
+          where the cables lose control of tilt completely.
+    \item Hang the magnet \textbf{close under} the platform, not far below it.
   \end{itemize}
+  \takeaway{Both of these are geometry. No amount of better control would have
+            fixed them.}
 \end{frame}
 
 % ===========================================================================
+\section{Demonstration}
+
 \begin{frame}{Demonstration}
-  \begin{columns}[T]
-    \begin{column}{0.49\textwidth}
-      \vid{2.9cm}{Intermediate: single-axis jog, then a coordinated
-                  four-cable move to a commanded $(x,y,z)$.}
-      \vspace{0.4em}
-      \vid{2.7cm}{Intermediate: gripper open/close cycle on the bench.}
-    \end{column}
-    \begin{column}{0.49\textwidth}
-      \vid{6.0cm}{\textbf{Final demo:} a full automatic cycle --- approach,
-                  grip, lift $\geq$100\,mm, traverse 300\,mm, place, release,
-                  return.}
-    \end{column}
-  \end{columns}
+  \vspace{0.6em}
+  \noindent\makebox[\linewidth][c]{%
+    \begin{minipage}{0.74\linewidth}
+      \vid{5.2cm}{\textbf{The full cycle:} go to the object, switch the magnet
+                  on, lift, travel across, lower, switch off, come back.}
+    \end{minipage}}
 \end{frame}
 
-% ===========================================================================
-\begin{frame}{Objectives: met and not met}{Measured on the day --- no claims without a number}
-  \centering\footnotesize
+% ---------------------------------------------------------------------------
+\begin{frame}{Measured on the day}
+  \centering\small
   \begin{tabular}{@{}llc@{}}
     \toprule
-    \textbf{Requirement} & \textbf{Measured} & \textbf{Met?}\\
+    \textbf{What was asked for} & \textbf{What we measured} & \textbf{Met}\\
     \midrule
-    R-01 \; Work area 350 $\times$ 350\,mm      & \rule{2.4cm}{0.4pt} of area reachable  & \rule{0.8cm}{0.4pt}\\
-    R-02 \; Lift $\geq$ 100\,mm                 & \rule{2.4cm}{0.4pt} mm                 & \rule{0.8cm}{0.4pt}\\
-    R-03 \; Payload 100\,g                      & \rule{2.4cm}{0.4pt} g                  & \rule{0.8cm}{0.4pt}\\
-    R-04 \; Objects within a 50\,mm cube        & gripper spans 51.5\,mm                 & \yes\\
-    R-05 \; Accuracy $\pm$5\,mm                 & \rule{2.4cm}{0.4pt} mm, 10 placements  & \rule{0.8cm}{0.4pt}\\
-    R-06 \; Cycle $\leq$ 15\,s                  & \rule{2.4cm}{0.4pt} s, mean of 10      & \rule{0.8cm}{0.4pt}\\
-    R-07 \; 9 of 10 cycles succeed              & \rule{2.4cm}{0.4pt} of 10              & \rule{0.8cm}{0.4pt}\\
-    R-08 \; E-stop removes motor power          & pass / fail                            & \rule{0.8cm}{0.4pt}\\
+    Reach a 350 $\times$ 350\,mm area & \rule{2.6cm}{0.4pt} of it   & \rule{0.9cm}{0.4pt}\\
+    Lift at least 100\,mm             & \rule{2.6cm}{0.4pt} mm      & \rule{0.9cm}{0.4pt}\\
+    Carry 100\,g                      & \rule{2.6cm}{0.4pt} g       & \rule{0.9cm}{0.4pt}\\
+    Place within 5\,mm                & \rule{2.6cm}{0.4pt} mm      & \rule{0.9cm}{0.4pt}\\
+    A cycle under 15\,s               & \rule{2.6cm}{0.4pt} s       & \rule{0.9cm}{0.4pt}\\
+    9 successes out of 10             & \rule{2.6cm}{0.4pt} of 10   & \rule{0.9cm}{0.4pt}\\
+    Stop button cuts motor power      & pass or fail                & \rule{0.9cm}{0.4pt}\\
     \bottomrule
   \end{tabular}
-  \vspace{0.6em}
+  \vspace{0.9em}
 
-  {\footnotesize\color{slate} Filled in from the demo run. The simulation
-  already names R-05 as the one at risk: predicted object error from tilt alone
-  is \textbf{8.7--10.0\,mm} before any firmware correction.}
+  {\small\color{slate}The simulation already warned us which row is the hard
+   one: tilt alone puts the object about 9\,mm off, against a 5\,mm
+   requirement.}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{What we did not get to, and why}
+  \small
+  \textbf{1. Placing within 5\,mm.}
+  The tilt above is geometric. Four cables cannot hold six things at once. We
+  shrank the platform and squared it off to reduce it, and correct the rest in
+  software, but the correction is only as good as a model we have not yet
+  checked against the real machine.
+  \vspace{0.7em}
+
+  \textbf{2. No measurement of how long the swing takes to die down.}
+  We built the model that found the tilt problem. We did not get to the one
+  that predicts swing, because the tilt result changed the platform on
+  29 October and redoing the earlier work used that time.
+  \vspace{0.7em}
+
+  \textbf{3. The model is not yet checked against experiment.}
+  Cable stiffness and damping are still estimates, so every swing-related
+  number here is a prediction. The tilt result does not depend on them, which
+  is why we state that one with confidence.
+  \vspace{0.7em}
+
+  \textbf{4. One mismatch found while preparing this talk.}
+  The simulation assumes a 10\,mm pulley; the one we printed is 13.25\,mm. The
+  workspace numbers are slightly optimistic until that is corrected.
 \end{frame}
 
 % ===========================================================================
-\begin{frame}{Justification for unmet objectives}{Technical reasons}
-  \footnotesize
-  \textbf{1. R-05 --- a geometric tilt error larger than the budget.}
-  Four cables span only four of six wrench dimensions, so the platform tilts
-  10--25\textdegree\ and the object lands 8.7--10.0\,mm off. Not a tuning
-  problem: independent of mass, of cable stiffness and of the control law.
-  The adopted fix (ADR-0010) is a non-square attachment plus a firmware tilt
-  correction, whose accuracy is itself limited by point 3.
-  \vspace{0.4em}
+\section{Closing}
 
-  \textbf{2. No settling or input-shaping results (Q-C2, Q-D1, Q-D2 open).}
-  The 6-DOF rigid-cable model was reached and produced the tilt finding above.
-  Elastic-cable forward dynamics --- the model that predicts overshoot and
-  settling --- was not. The rigid result \emph{changed the platform geometry on
-  29 October}, and re-deriving the statics consumed the time budgeted for it.
-  Re-running statics rather than modelling a geometry we had just abandoned was
-  a deliberate choice.
-  \vspace{0.4em}
-
-  \textbf{3. The model is not experimentally validated (Q-F1--F3, EXP-01--05).}
-  Cable stiffness $EA$ and damping are still \texttt{assumed} in
-  \texttt{params.yaml}, so every dynamic number here is a prediction and is
-  labelled as one. The statics and tilt results do \emph{not} depend on $EA$ ---
-  which is why those are quoted with confidence and the dynamics are not.
-  \vspace{0.4em}
-
-  \textbf{4. An inconsistency found while preparing this deck.}
-  \texttt{params.yaml} carries a 10\,mm pulley radius; the built wheel's
-  cable-centreline radius is \textbf{13.25\,mm}. Workspace and tension results
-  are mildly optimistic until D-13 is reconciled and the statics re-run.
-\end{frame}
-
-% ===========================================================================
 \begin{frame}{Conclusions}
-  \footnotesize
-  \begin{enumerate}\footnotesize
-    \item A four-cable suspended CDPR with fixed motors, 3D-printed swivel
-          pulley heads and on-board inverse kinematics was built and
-          demonstrated, with $\approx$280\,g moving on a 640\,mm frame.
-    \item \textbf{The dominant error is geometric, not electrical.} Four cables
-          cannot hold six degrees of freedom; the resulting 10--25\textdegree\
-          tilt --- not step loss, not driver noise --- is what threatens R-05.
-          Simulation found this before it was built, and it changed the design.
-    \item \textbf{Simulation earned its place.} It killed an attachment
-          rectangle that was mathematically singular, set the step rate the
-          firmware had to hit (9.5\,kHz per driver), and showed torque was
-          never the constraint. None of these were obvious beforehand.
-    \item \textbf{Design for manufacture paid off.} Printed fit gauges,
-          bearing retention lips, cable keeper pins and a swept-travel
-          interference check in CAD meant parts fitted first time.
-    \item What is missing is \textbf{validation, not capability}: the plant
-          exists and moves; the experiments that would let us trust the dynamic
-          model do not yet exist.
+  \small
+  \begin{enumerate}\small
+    \item The machine works: four cables, fixed motors, printed pulley heads,
+          an electromagnet, and all the control running on the board.
+    \item The biggest source of error turned out to be \textbf{geometry}, not
+          electronics. We expected trouble from lost steps. It never came
+          close.
+    \item Simulation paid for itself. It ruled out a platform shape that could
+          not work, and told us the pulse rate the firmware had to hit before
+          we wrote any firmware.
+    \item Designing for the 3D printer mattered as much as designing the
+          mechanism.
+    \item What is missing is \textbf{checking}, not building. The machine
+          exists and moves.
   \end{enumerate}
 \end{frame}
 
-% ===========================================================================
-\begin{frame}{Take-home learnings}
+% ---------------------------------------------------------------------------
+\begin{frame}{What we take away}
   \begin{columns}[T]
-    \begin{column}{0.49\textwidth}\footnotesize
+    \begin{column}{0.49\textwidth}\small
       \textbf{Engineering}
-      \begin{itemize}\footnotesize
-        \item Count your equations before you build. Six equilibrium equations
-              against four tensions was knowable on paper in week one; we found
-              it in week eight.
-        \item A model that only confirms what you expected has told you
-              nothing. The one that changed the geometry was the valuable one.
-        \item Separate what a result depends on: our tilt result survives an
-              unknown $EA$, our settling prediction does not.
-        \item Cheap parts, expensive tolerances --- the 608s cost nothing, but
-              seal drag nearly stalled the swivel at 0.5\,N.
+      \begin{itemize}\small
+        \item Count the equations before building. Six conditions against four
+              cables was something we could have seen on paper in week one.
+        \item A model that only agrees with you has taught you nothing.
+        \item Know what each result rests on. Our tilt number survives an
+              unknown cable stiffness. Our swing number does not.
+        \item Cheap parts, expensive tolerances. The bearings cost nothing and
+              nearly stopped the pulleys working.
       \end{itemize}
     \end{column}
-    \begin{column}{0.49\textwidth}\footnotesize
-      \textbf{Process}
-      \begin{itemize}\footnotesize
-        \item Writing decisions down as ADRs made it possible to \emph{reverse}
-              one (ADR-0002 $\to$ ADR-0010) without re-arguing it.
-        \item Parametric CAD plus a scripted interference sweep caught four
-              real collisions before any filament was spent.
-        \item Generate, don't transcribe: the wiring table comes out of the
-              firmware source, so it cannot drift from the code.
-        \item Mark every parameter \texttt{assumed} or \texttt{measured}. It is
-              what makes an honest results slide possible.
+    \begin{column}{0.49\textwidth}\small
+      \textbf{Working method}
+      \begin{itemize}\small
+        \item Write decisions down with the reason. It let us reverse one
+              later without arguing it again.
+        \item Check moving parts for collisions in CAD. It caught four before
+              anything was printed.
+        \item Generate documents from the source. Our wiring table comes out
+              of the firmware.
+        \item Label every number as measured or assumed.
       \end{itemize}
     \end{column}
   \end{columns}
@@ -547,28 +637,59 @@
 
 % ===========================================================================
 \appendix
-\begin{frame}{Backup --- cost and reproducibility}
+
+\begin{frame}[plain]
+  \vfill\centering
+  {\color{line}\rule{0.25\textwidth}{0.8pt}}\\[0.7em]
+  {\usebeamerfont{frametitle}\color{ink}\large Additional work}\\[0.5em]
+  {\color{line}\rule{0.25\textwidth}{0.8pt}}
+  \vfill
+\end{frame}
+
+\begin{frame}{A servo gripper, built but not fitted}
   \begin{columns}[T]
-    \begin{column}{0.52\textwidth}\footnotesize
-      \textbf{Against C-01 (\rupee5{,}000)}
-      \begin{itemize}\footnotesize
-        \item Swivel pulleys \textbf{dropped from the BOM} --- printed instead,
-              from 608 bearings and M8 hardware.
-        \item Motors, controller and PSU issued from the lab.
-        \item Printed in-house: 4 pulley heads, 4 drums, 4 motor mounts,
-              the gripper.
+    \begin{column}{0.55\textwidth}
+      \centering\includegraphics[height=3.9cm]{gripper_assemblies.png}
+      \figcap{Two front ends on one servo base}
+    \end{column}
+    \begin{column}{0.43\textwidth}\small
+      \vspace{0.5em}
+      The magnet needs a washer on every object. To remove that limit we also
+      designed a gripper.
+      \vspace{0.6em}
+
+      Two fingers on meshing gears, driven straight off the servo. Opens
+      5 to 51\,mm, holds about 265\,g, weighs 30\,g.
+      \vspace{0.6em}
+
+      Three printed parts and the servo's own three screws.
+    \end{column}
+  \end{columns}
+  \vspace{0.4em}
+  {\small It is not on the robot because of the same twist problem: jaws have
+   to meet the object square, and the magnet does not.}
+\end{frame}
+
+\begin{frame}{Cost and reproducibility}
+  \begin{columns}[T]
+    \begin{column}{0.50\textwidth}\small
+      \textbf{Staying inside Rs.\,5{,}000}
+      \begin{itemize}\small
+        \item Swivel pulleys printed instead of bought.
+        \item Motors, controller and supply from the lab.
+        \item Printed here: pulley heads, drums, motor mounts, platform.
       \end{itemize}
-      \vspace{0.3em}
-      \textbf{Reproducible end to end}
-      \begin{itemize}\footnotesize
-        \item \texttt{flake.nix} pins the whole toolchain.
-        \item \texttt{just flash control} builds, flashes and resets.
-        \item \texttt{uv run python hardware/CAD/*.py} regenerates every STL
-              and STEP from source.
+      \vspace{0.6em}
+      \textbf{Anyone can rebuild it}
+      \begin{itemize}\small
+        \item The toolchain is pinned, so the firmware builds the same way
+              elsewhere.
+        \item One command builds, flashes and resets the board.
+        \item Running the CAD scripts regenerates every printable file.
       \end{itemize}
     \end{column}
-    \begin{column}{0.46\textwidth}
-      \photo{4.2cm}{Whole rig, wide shot, with the laptop and control panel visible.}
+    \begin{column}{0.48\textwidth}
+      \centering\includegraphics[height=5.0cm]{rig-02.jpg}
     \end{column}
   \end{columns}
 \end{frame}

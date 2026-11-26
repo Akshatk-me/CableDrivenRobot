@@ -161,9 +161,10 @@ pinout:
 motortest axis="all" steps="3200" sps="800":
     @cd {{ justfile_directory() }} && uv run python host/motortest.py {{ axis }} {{ steps }} {{ sps }}
 
-# build the final presentation (regenerates the CAD figures first)
+# build the final presentation (regenerates every figure first)
 slides:
     @cd {{ justfile_directory() }} && uv run python hardware/CAD/render.py
+    @cd {{ justfile_directory() }} && uv run python docs/presentation/diagrams.py
     @cd {{ justfile_directory() }}/docs/presentation && latexmk -pdf -interaction=nonstopmode final.tex >/dev/null
     @cd {{ justfile_directory() }}/docs/presentation && \
       python3 -c "import re,sys; log=open('final.log').read(); \

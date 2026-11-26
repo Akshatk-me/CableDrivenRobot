@@ -17,7 +17,7 @@ Keep scanned bills in `hardware/bills/`.
 | 9 | Controller board | TIVA TM4C123 (or approved alternative) | 1 | Lab | need | | |
 | 10 | Power supply | 12 V, ≥ 5 A SMPS | 1 | Lab / Lamington Rd | need | | |
 | 11 | Braided PE fishing line | 0.3–0.5 mm, ~20 m | 1 | Fishing tackle shop | need | | |
-| 12 | Electromagnet | 12 V, holding force ≥ 2 kg | 1 | Lamington Rd | need | | |
+| 12 | Electromagnet | 12 V DC, **3 kgf** rated holding force, ~0.3 A, 25 mm face. Used as the end effector; objects carry a glued steel washer | 1 | Lamington Rd | need | | |
 | 13 | MOSFET module or relay + flyback diode | Logic-level | 1 | Lamington Rd | need | | |
 | 14 | Emergency stop switch | Latching, rated for 12 V 5 A | 1 | Lamington Rd | need | | |
 | 15 | Spools | 3D printed, 5 mm D-bore, grub screw | 4 | Printed | need | 0 | — |

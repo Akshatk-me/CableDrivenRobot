@@ -36,6 +36,7 @@ class App(tk.Tk):
         self.link = Link()
         self.status = Status()
         self.target = [0.0, 0.0, 150.0]
+        self.axis_mask = 0xF          # until the board tells us otherwise
 
         self._build()
         self.after(50, self._poll)
@@ -77,7 +78,10 @@ class App(tk.Tk):
         self._build_jog(right)
         self._build_move(right)
         self._build_home(right)
+        self._build_bringup(right)
 
+        self.banner = tk.Label(self, text="", bg=WARN, fg="#1a1a1a",
+                               font=("TkDefaultFont", 10, "bold"))
         bottom = tk.Frame(self, bg=BG); bottom.pack(fill="x", padx=10, pady=8)
         self.btn_stop = tk.Button(bottom, text="STOP   (space)", bg=BAD, fg="white",
                                   font=("TkDefaultFont", 15, "bold"), height=2,
@@ -143,6 +147,39 @@ class App(tk.Tk):
         self.btn_go.grid(row=1, column=4, columnspan=2, pady=(6, 0), sticky="ew")
         self.lbl_tgt = tk.Label(f, text="", bg=BG, fg=DIM, font=("TkDefaultFont", 9))
         self.lbl_tgt.pack(anchor="w", padx=8, pady=(0, 6))
+
+    def _build_bringup(self, p) -> None:
+        """Raw single-motor stepping. No kinematics, no homing -- this is the
+        honest control when not every axis is wired and working."""
+        f = tk.LabelFrame(p, text="bring-up: one motor, raw steps", bg=BG, fg=DIM)
+        f.pack(fill="x")
+        g = tk.Frame(f, bg=BG); g.pack(padx=8, pady=6, anchor="w")
+        tk.Label(g, text="axis", bg=BG, fg=DIM).grid(row=0, column=0)
+        self.bu_axis = ttk.Combobox(g, width=3, state="readonly", values=[1, 2, 3, 4])
+        self.bu_axis.current(0); self.bu_axis.grid(row=0, column=1, padx=(2, 8))
+        tk.Label(g, text="steps", bg=BG, fg=DIM).grid(row=0, column=2)
+        self.bu_steps = ttk.Entry(g, width=6); self.bu_steps.insert(0, "400")
+        self.bu_steps.grid(row=0, column=3, padx=(2, 8))
+        tk.Label(g, text="per s", bg=BG, fg=DIM).grid(row=0, column=4)
+        self.bu_sps = ttk.Entry(g, width=5); self.bu_sps.insert(0, "200")
+        self.bu_sps.grid(row=0, column=5, padx=(2, 8))
+        self.bu_minus = ttk.Button(g, text="− steps", width=8,
+                                   command=lambda: self.raw_step(-1))
+        self.bu_plus = ttk.Button(g, text="+ steps", width=8,
+                                  command=lambda: self.raw_step(+1))
+        self.bu_minus.grid(row=1, column=0, columnspan=3, pady=(6, 0), sticky="ew")
+        self.bu_plus.grid(row=1, column=3, columnspan=3, pady=(6, 0), sticky="ew")
+        tk.Label(f, text="+ pays cable out  ·  3200 steps = one drum turn at 1/16",
+                 bg=BG, fg=DIM, font=("TkDefaultFont", 8)).pack(anchor="w", padx=8, pady=(0, 6))
+
+    def raw_step(self, sign: int) -> None:
+        try:
+            n = int(self.bu_steps.get()) * sign
+            sps = float(self.bu_sps.get())
+        except ValueError:
+            messagebox.showwarning("Bring-up", "Numbers only.")
+            return
+        self._send(f"TEST {self.bu_axis.get()} {n} {sps:g}")
 
     def _build_home(self, p) -> None:
         f = tk.LabelFrame(p, text="home  (declare where it is now)", bg=BG, fg=DIM)
@@ -265,11 +302,27 @@ class App(tk.Tk):
     def _refresh_enabled(self) -> None:
         live = self.link.open
         homed = self.status.state in ("IDLE", "MOVING")
+        full = self.axis_mask == 0xF
+        cart = live and homed and full
         for b in self.jog_btns:
-            b.state(["!disabled"] if (live and homed) else ["disabled"])
-        self.btn_go.state(["!disabled"] if (live and homed) else ["disabled"])
-        self.btn_home.state(["!disabled"] if live else ["disabled"])
+            b.state(["!disabled"] if cart else ["disabled"])
+        self.btn_go.state(["!disabled"] if cart else ["disabled"])
+        self.btn_home.state(["!disabled"] if (live and full) else ["disabled"])
+        for b in (self.bu_minus, self.bu_plus):
+            b.state(["!disabled"] if live else ["disabled"])
         self.btn_clear.state(["!disabled"] if live else ["disabled"])
+
+    def _show_banner(self) -> None:
+        """A partly-wired machine must not look like a working one."""
+        if self.axis_mask == 0xF:
+            self.banner.pack_forget()
+            return
+        live = [str(i + 1) for i in range(4) if self.axis_mask >> i & 1] or ["none"]
+        self.banner.config(
+            text=f"BRING-UP — only axis {', '.join(live)} is active. "
+                 f"Home/jog/Go move all four cables in the model, so the position "
+                 f"readout is fiction. Use the bring-up panel.")
+        self.banner.pack(fill="x", before=self.log, padx=10, pady=(0, 6))
 
     def _log(self, kind: str, text: str) -> None:
         tag = {"tx": "> ", "rx": "< ", "err": "! ", "--": "  "}.get(kind, "  ")
@@ -286,6 +339,11 @@ class App(tk.Tk):
                 if st:
                     self.status = st
                     continue                    # telemetry: don't spam the log
+                if line.startswith("OK LIM"):
+                    f = line.split()
+                    if len(f) >= 8:
+                        self.axis_mask = int(f[7])
+                        self._show_banner()
             self._log(kind, line)
         if self.link.open and self.status.stamp and \
                 (self.status.state == "OFFLINE"):

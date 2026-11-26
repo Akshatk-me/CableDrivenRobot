@@ -10,6 +10,7 @@
 \usepackage{lmodern}
 \usepackage{graphicx}
 \usepackage{booktabs}
+\usepackage{array}
 \usepackage{tikz}
 \usepackage{xcolor}
 \usepackage{hyperref}
@@ -77,3 +78,22 @@
 \newcommand{\kpi}[2]{{\color{ink}\textbf{#1}}\ {\footnotesize\color{slate}#2}}
 \newcommand{\yes}{{\color{teal}$\bullet$}}
 \newcommand{\no}{{\color{clay}$\bullet$}}
+
+% Sections group the source and drive the outline. No divider slides:
+% at five minutes they cost more than they are worth.
+
+% A labelled sub-caption under a figure
+\newcommand{\figcap}[1]{\\[-0.1em]{\tiny\color{slate}#1}}
+
+% A big figure with one line of message under it. The slide is the picture.
+% Both are set inside their own centred boxes so neither drifts left.
+\newcommand{\takeaway}[1]{%
+  \par\vspace{0.45em}%
+  \noindent\makebox[\linewidth][c]{%
+    \begin{minipage}{0.92\linewidth}\centering\small\color{ink}#1\end{minipage}}\par}
+\newcommand{\bigfig}[3][0.86]{%
+  \noindent\makebox[\linewidth][c]{\includegraphics[width=#1\textwidth]{#2}}%
+  \takeaway{#3}}
+\newcommand{\bigfigh}[3][5.5cm]{%
+  \noindent\makebox[\linewidth][c]{\includegraphics[height=#1]{#2}}%
+  \takeaway{#3}}

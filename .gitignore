@@ -34,3 +34,4 @@ docs/presentation/*.fdb_latexmk
 docs/presentation/*.synctex.gz
 # Generated CAD renders -- rebuild with `just slides`
 docs/presentation/figures/cad/
+docs/presentation/figures/diagrams/

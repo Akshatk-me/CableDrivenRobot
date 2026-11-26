@@ -89,6 +89,8 @@ void steppers_init(void)
 {
     s_nports = 0;
     for (int i = 0; i < N_AXES; i++) {
+        s_axis_port[i] = 0;
+        if (!AXIS_ON(i)) continue;      /* leave its pins as inputs entirely */
         pin_out(STEP_PIN[i]);
         pin_out(DIR_PIN[i]);
         int k = 0;
@@ -151,7 +153,7 @@ bool steppers_stopped(void) { return g_estop; }
 void steppers_test(int axis, int32_t delta, float sps)
 {
     int32_t tgt[N_AXES];
-    if (axis < 0 || axis >= N_AXES || delta == 0) return;
+    if (axis < 0 || axis >= N_AXES || delta == 0 || !AXIS_ON(axis)) return;
     for (int i = 0; i < N_AXES; i++) tgt[i] = g_pos[i];
     tgt[axis] = g_pos[axis] + delta;
     if (sps < 1.0f) sps = 800.0f;
@@ -193,6 +195,7 @@ void steppers_stream(const int32_t target_steps[N_AXES], uint32_t ticks)
     if (g_estop || ticks == 0) return;
     disable_irq();
     for (int i = 0; i < N_AXES; i++) {
+        if (!AXIS_ON(i)) { g_target[i] = g_pos[i]; g_rate[i] = 0; continue; }
         int32_t d = target_steps[i] - g_pos[i];
         g_target[i] = target_steps[i];
         uint32_t mag = (uint32_t)(d < 0 ? -d : d);
@@ -233,7 +236,7 @@ void SysTick_Handler(void)
 
     for (int i = 0; i < N_AXES; i++) {
         int32_t d = g_target[i] - g_pos[i];
-        if (!d) continue;
+        if (!d || !AXIS_ON(i)) continue;
         g_acc[i] += g_rate[i];
         if (g_acc[i] >= 65536u) {
             g_acc[i] -= 65536u;

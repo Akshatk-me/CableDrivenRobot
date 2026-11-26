@@ -6,7 +6,7 @@
 
      PING              -> OK PONG
      STATUS            -> ST <state> <x> <y> <z> <l1..l4> <s1..s4>
-     LIMITS            -> OK LIM <xy> <zmin> <zmax> <feedmax> <accelmax>
+     LIMITS            -> OK LIM <xy> <zmin> <zmax> <feedmax> <accelmax> <axismask>
      HOME <x> <y> <z>  declare the current pose; seeds cable lengths
      MOVE <x> <y> <z> [feed]
      JOG  <dx> <dy> <dz> [feed]
@@ -93,8 +93,8 @@ static void handle(char *line)
     if (IS("PING")) { uart_puts("OK PONG\n"); return; }
     if (IS("STATUS")) { send_status(); return; }
     if (IS("LIMITS")) {
-        uart_printf("OK LIM %f %f %f %f %f\n", (double)LIM_XY, (double)LIM_Z_MIN,
-                    (double)LIM_Z_MAX, (double)FEED_MAX, (double)ACCEL_MAX);
+        uart_printf("OK LIM %f %f %f %f %f %d\n", (double)LIM_XY, (double)LIM_Z_MIN,
+                    (double)LIM_Z_MAX, (double)FEED_MAX, (double)ACCEL_MAX, (int)AXIS_MASK);
         return;
     }
     if (IS("STOP"))  { steppers_estop(); planner_abort(); uart_puts("OK STOP\n"); return; }
@@ -122,6 +122,7 @@ static void handle(char *line)
         int steps = (int)parse_f(&a);
         float sps = have_arg(a) ? parse_f(&a) : 800.0f;
         if (axis < 1 || axis > N_AXES || steps == 0) { uart_puts("ERR TEST <1-4> <steps> [sps]\n"); return; }
+        if (!AXIS_ON(axis - 1)) { uart_printf("ERR axis %d disabled (AXIS_MASK)\n", axis); return; }
         /* Hand the axes back to raw stepping: otherwise the planner would
            overwrite the target on its very next tick. Re-home afterwards. */
         planner_unhome();
@@ -167,7 +168,7 @@ int main(void)
     uart_init(115200);
     steppers_init();
     steppers_enable(true);
-    uart_puts("OK CDPR ready\n");
+    uart_printf("OK CDPR ready, active axes mask 0x%d\n", (int)AXIS_MASK);
 
     for (;;) {
         if (uart_line(line, sizeof line)) handle(line);
