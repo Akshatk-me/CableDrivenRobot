@@ -21,7 +21,7 @@ sys.path.insert(0, HERE)
 OUT = os.path.join(HERE, "..", "..", "docs", "presentation", "figures", "cad")
 
 # A cool, neutral palette -- reads well projected and in greyscale.
-STEEL, SLATE, TEAL, BRASS, GREY = "#3a6ea5", "#4a5568", "#2a9d8f", "#b08968", "#9aa5b1"
+STEEL, SLATE, TEAL, BRASS, GREY = "#55657a", "#3f4650", "#6b7785", "#8a8276", "#aab1ba"
 
 
 def facets(shape, tol=0.035):

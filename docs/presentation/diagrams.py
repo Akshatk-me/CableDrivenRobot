@@ -22,7 +22,7 @@ from cdpr import params as P          # noqa: E402
 from cdpr.kinematics import cable_lengths  # noqa: E402
 from cdpr.trajectory import trapezoid      # noqa: E402
 
-INK, STEEL, TEAL, SLATE, LINE = "#1F3A5F", "#3A6EA5", "#2A9D8F", "#4A5568", "#C7D2DD"
+INK, STEEL, TEAL, SLATE, LINE = "#1A1A1A", "#23486B", "#23486B", "#444444", "#BFBFBF"
 plt.rcParams.update({"font.size": 13, "axes.edgecolor": SLATE,
                      "axes.labelcolor": SLATE, "text.color": SLATE,
                      "xtick.color": SLATE, "ytick.color": SLATE})

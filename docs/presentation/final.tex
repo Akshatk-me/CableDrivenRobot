@@ -14,24 +14,18 @@
   {\color{ink}\Large\textbf{Pick and Place using a}}\\[0.25em]
   {\color{ink}\Large\textbf{Cable-Driven Parallel Robot}}\\[0.8em]
   {\color{line}\rule{0.45\textwidth}{0.8pt}}\\[0.8em]
-  {\color{slate}\normalsize Mechatronic System Design, final demonstration}\\[1.1em]
-  {\color{slate}\small Akshat Kushwah}\\[0.3em]
-  {\color{slate}\footnotesize \dept, \instt}\\[0.3em]
-  {\color{slate}\footnotesize Course instructor: Prof.\ Prasanna}\\[0.7em]
+  {\color{slate}\normalsize ME6102, Mechatronic System Design}\\[0.2em]
+  {\color{slate}\normalsize Final project demonstration}\\[1.2em]
+  {\color{slate}\small Akshat Birla Kushwah}\\[0.5em]
+  {\color{slate}\footnotesize Indian Institute of Technology Bombay}\\[0.4em]
+  {\color{slate}\footnotesize Course Instructor: Prof.\ Prasanna Gandhi}\\[0.9em]
   {\color{slate}\footnotesize 26 November 2026}
   \vfill
 \end{frame}
 
 % ===========================================================================
-\section{The idea}
+\section{The machine}
 
-\begin{frame}{The idea}
-  \vspace{0.2em}
-  \bigfigh[6.0cm]{concept.png}{Four motors, four cables, one moving platform.
-    Change the four lengths together and it goes where you want.}
-\end{frame}
-
-% ---------------------------------------------------------------------------
 \begin{frame}{The machine}
   \begin{columns}[T]
     \begin{column}{0.60\textwidth}
@@ -65,12 +59,8 @@
   \vspace{1.0em}
 
   \begin{columns}[T]
-    \begin{column}{0.40\textwidth}
-      \centering\includegraphics[height=3.9cm]{cad-assembly-pulleys.png}
-      \figcap{The frame as designed}
-    \end{column}
+    \begin{column}{0.03\textwidth}\end{column}
     \begin{column}{0.44\textwidth}\small
-      \vspace{0.3em}
       \begin{tabular}{@{}ll@{}}
         \toprule
         Area covered   & 350 $\times$ 350\,mm\\
@@ -84,6 +74,21 @@
       \vspace{0.7em}
 
       Budget for parts: Rs.\,5{,}000.
+    \end{column}
+    \begin{column}{0.44\textwidth}\small
+      \begin{tabular}{@{}ll@{}}
+        \toprule
+        \multicolumn{2}{@{}l}{\textbf{Fixed by the course}}\\
+        \midrule
+        Controller & TIVA TM4C123\\
+        Motors     & NEMA 17 from the lab\\
+        Budget     & Rs.\,5{,}000, with bills\\
+        \bottomrule
+      \end{tabular}
+      \vspace{0.9em}
+
+      {\color{slate}Out of scope: controlling which way the platform faces,
+       vision, odd-shaped objects.}
     \end{column}
   \end{columns}
 \end{frame}
@@ -245,9 +250,9 @@
 
       {\color{clay}The risk: if a motor ever does slip, nothing notices.}
     \end{column}
-    \begin{column}{0.40\textwidth}
-      \centering\includegraphics[width=\linewidth]{cad-assembly.png}
-      \figcap{Motors and spools on the base,\\ pulleys on the top plate}
+    \begin{column}{0.38\textwidth}
+      \centering\includegraphics[width=\linewidth, trim=120 760 150 180, clip]{rig-03.jpg}
+      \figcap{One motor, its spool, and the cable going up}
     \end{column}
   \end{columns}
 \end{frame}
@@ -255,38 +260,15 @@
 % ===========================================================================
 \section{What we built}
 
-\begin{frame}{What we designed and printed}
-  \centering
-  \includegraphics[height=3.0cm]{pulley_head_parts.png}
-  \vspace{0.4em}
-
-  \small
-  \begin{tabular}{@{}llp{5.6cm}@{}}
-    \toprule
-    \textbf{Part} & \textbf{Qty} & \textbf{Why we made it rather than bought it}\\
-    \midrule
-    Swivel pulley head  & 4 & Not available locally at this size and price\\
-    Winch drum          & 4 & Needs a groove at our cable pitch\\
-    Motor mount         & 4 & Puts the cable exit under the pulley axis\\
-    Platform and magnet mount & 1 & Size is a design variable, see later\\
-    \bottomrule
-  \end{tabular}
-  \vspace{0.5em}
-
-  {\small All of it is written as code, so changing one dimension regenerates
-   every affected part.}
-\end{frame}
-
-% ---------------------------------------------------------------------------
-\begin{frame}{The pulley head}
+\begin{frame}{The pulley head, which we designed and printed}
   \begin{columns}[T]
     \begin{column}{0.34\textwidth}
       \centering\includegraphics[height=3.5cm]{pulley_head_assembly.png}
       \figcap{One head, assembled}
     \end{column}
     \begin{column}{0.62\textwidth}
-      \centering\includegraphics[height=3.5cm]{cad-assembly-pulleys.png}
-      \figcap{All four, on the underside of the top plate}
+      \centering\includegraphics[width=\linewidth, trim=0 2550 1500 120, clip]{rig-02.jpg}
+      \figcap{Fitted under the top plate, cable running down}
     \end{column}
   \end{columns}
   \vspace{0.6em}
@@ -348,9 +330,9 @@
       We chose it over a gripper because {\color{ink}four cables cannot stop
       the platform turning}. A magnet does not care which way it faces. Jaws do.
     \end{column}
-    \begin{column}{0.50\textwidth}
-      \centering\includegraphics[height=4.8cm]{cad-assembly.png}
-      \figcap{The assembly the magnet hangs inside}
+    \begin{column}{0.48\textwidth}
+      \centering\includegraphics[width=\linewidth, trim=0 2400 1700 300, clip]{rig-02.jpg}
+      \figcap{Cables coming down to where the platform hangs}
     \end{column}
   \end{columns}
 \end{frame}

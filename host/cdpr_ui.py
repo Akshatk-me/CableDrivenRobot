@@ -22,8 +22,30 @@ from link import Link, Status, find_ports
 LIM_XY, LIM_Z_MIN, LIM_Z_MAX = 175.0, 30.0, 260.0
 PULLEY_XY, FEED_MAX, ACCEL_MAX = 225.0, 120.0, 600.0
 
-BG, FG, DIM = "#1e1f23", "#e8e8ea", "#8b8d94"
-OK, WARN, BAD, ACCENT = "#4caf50", "#ffb300", "#e53935", "#42a5f5"
+# Set to "dark" for the old scheme.
+THEME = "light"
+
+PALETTES = {
+    "light": dict(
+        bg="#f4f5f7", fg="#1b1c20", dim="#63666e", field="#ffffff",
+        disabled="#e3e5e9", canvas="#ffffff", edge="#ccced6",
+        grid="#d8dae1", label="#9497a0", pulley="#878a94", cable="#4f8f6c",
+        log_bg="#ffffff", log_fg="#4a4d55", banner_bg="#ffe2b8",
+        banner_fg="#5c3d00",
+        ok="#2e7d32", warn="#b36b00", bad="#c62828", accent="#1565c0",
+    ),
+    "dark": dict(
+        bg="#1e1f23", fg="#e8e8ea", dim="#8b8d94", field="#2a2c31",
+        disabled="#2a2c31", canvas="#17181b", edge="#33353c",
+        grid="#3a3d45", label="#4a4d55", pulley="#555963", cable="#2f6b4f",
+        log_bg="#131417", log_fg="#8b8d94", banner_bg="#ffb300",
+        banner_fg="#1a1a1a",
+        ok="#4caf50", warn="#ffb300", bad="#e53935", accent="#42a5f5",
+    ),
+}
+C = PALETTES[THEME]
+BG, FG, DIM = C["bg"], C["fg"], C["dim"]
+OK, WARN, BAD, ACCENT = C["ok"], C["warn"], C["bad"], C["accent"]
 STATE_COLOUR = {"IDLE": OK, "MOVING": ACCENT, "NOHOME": WARN,
                 "ESTOP": BAD, "OFFLINE": DIM}
 
@@ -52,9 +74,13 @@ class App(tk.Tk):
     def _build(self) -> None:
         style = ttk.Style(self)
         style.theme_use("clam")
-        style.configure(".", background=BG, foreground=FG, fieldbackground="#2a2c31")
+        style.configure(".", background=BG, foreground=FG, fieldbackground=C["field"])
         style.configure("TButton", padding=5)
-        style.map("TButton", background=[("disabled", "#2a2c31")])
+        style.map("TButton",
+                  background=[("disabled", C["disabled"])],
+                  foreground=[("disabled", C["dim"])])
+        style.configure("TCombobox", fieldbackground=C["field"], background=C["field"])
+        style.configure("TEntry", fieldbackground=C["field"])
 
         top = tk.Frame(self, bg=BG); top.pack(fill="x", padx=10, pady=(10, 4))
         self.port_box = ttk.Combobox(top, width=38, values=[], state="readonly")
@@ -67,8 +93,8 @@ class App(tk.Tk):
         self.lbl_state.pack(side="right")
 
         body = tk.Frame(self, bg=BG); body.pack(fill="both", expand=True, padx=10)
-        self.canvas = tk.Canvas(body, width=380, height=380, bg="#17181b",
-                                highlightthickness=1, highlightbackground="#33353c")
+        self.canvas = tk.Canvas(body, width=380, height=380, bg=C["canvas"],
+                                highlightthickness=1, highlightbackground=C["edge"])
         self.canvas.pack(side="left")
         self.canvas.bind("<Button-1>", self.click_map)
 
@@ -80,12 +106,12 @@ class App(tk.Tk):
         self._build_home(right)
         self._build_bringup(right)
 
-        self.banner = tk.Label(self, text="", bg=WARN, fg="#1a1a1a",
+        self.banner = tk.Label(self, text="", bg=C["banner_bg"], fg=C["banner_fg"],
                                font=("TkDefaultFont", 10, "bold"))
         bottom = tk.Frame(self, bg=BG); bottom.pack(fill="x", padx=10, pady=8)
         self.btn_stop = tk.Button(bottom, text="STOP   (space)", bg=BAD, fg="white",
                                   font=("TkDefaultFont", 15, "bold"), height=2,
-                                  command=self.stop, activebackground="#ff6f60")
+                                  command=self.stop, activebackground="#e5544a")
         self.btn_stop.pack(side="left", fill="x", expand=True)
         self.btn_clear = ttk.Button(bottom, text="Clear e-stop", command=self.clear)
         self.btn_clear.pack(side="left", padx=6)
@@ -94,7 +120,7 @@ class App(tk.Tk):
         tk.Label(bottom, text="drivers: hardwired ON (PD1)", bg=BG, fg=DIM,
                  font=("TkDefaultFont", 9)).pack(side="left", padx=8)
 
-        self.log = tk.Text(self, height=8, bg="#131417", fg=DIM, insertbackground=FG,
+        self.log = tk.Text(self, height=8, bg=C["log_bg"], fg=C["log_fg"], insertbackground=FG,
                            font=("TkFixedFont", 9), highlightthickness=0, wrap="none")
         self.log.pack(fill="both", expand=True, padx=10, pady=(0, 10))
         self.rescan()
@@ -358,12 +384,12 @@ class App(tk.Tk):
         # work area and pulleys
         x0, y0 = self.to_px(-LIM_XY, LIM_XY)
         x1, y1 = self.to_px(LIM_XY, -LIM_XY)
-        c.create_rectangle(x0, y0, x1, y1, outline="#3a3d45", dash=(3, 3))
-        c.create_text((x0 + x1) / 2, y0 - 10, text="work area", fill="#4a4d55", font=("TkDefaultFont", 8))
+        c.create_rectangle(x0, y0, x1, y1, outline=C["grid"], dash=(3, 3))
+        c.create_text((x0 + x1) / 2, y0 - 10, text="work area", fill=C["label"], font=("TkDefaultFont", 8))
         for sx in (-1, 1):
             for sy in (-1, 1):
                 px, py = self.to_px(sx * PULLEY_XY, sy * PULLEY_XY)
-                c.create_oval(px - 5, py - 5, px + 5, py + 5, fill="#555963", outline="")
+                c.create_oval(px - 5, py - 5, px + 5, py + 5, fill=C["pulley"], outline="")
         # cables and platform
         live = s.state in ("IDLE", "MOVING", "ESTOP")
         if live:
@@ -371,7 +397,7 @@ class App(tk.Tk):
             for sx in (-1, 1):
                 for sy in (-1, 1):
                     px, py = self.to_px(sx * PULLEY_XY, sy * PULLEY_XY)
-                    c.create_line(px, py, cx, cy, fill="#2f6b4f", width=1)
+                    c.create_line(px, py, cx, cy, fill=C["cable"], width=1)
             col = STATE_COLOUR.get(s.state, FG)
             c.create_rectangle(cx - 9, cy - 5, cx + 9, cy + 5, fill=col, outline="")
         # target ghost
