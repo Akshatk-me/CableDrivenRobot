@@ -20,12 +20,19 @@ static const uint8_t DIR_MASK  = 0x0Fu;
 /* A cable that pays OUT is + ; flip an entry if a motor turns the wrong way. */
 static const int8_t DIR_SIGN[N_AXES] = { +1, +1, +1, +1 };
 
-static volatile int32_t  g_pos[N_AXES];        /* steps, signed, 0 = where homing left it */
-static volatile int32_t  g_remaining[N_AXES];  /* steps still to do, always >= 0 */
-static volatile int8_t   g_dir[N_AXES];
-static volatile uint32_t g_rate[N_AXES];       /* steps per tick, Q16 */
+static volatile int32_t  g_pos[N_AXES];      /* absolute steps; 0 = the homed pose */
+static volatile int32_t  g_target[N_AXES];
+static volatile uint32_t g_rate[N_AXES];     /* steps per tick, Q16 */
 static volatile uint32_t g_acc[N_AXES];
 static volatile uint32_t g_ticks;
+static volatile bool     g_estop;
+static volatile bool     g_ctrl_due;
+
+static void set_dir_pin(int i, int8_t dir)
+{
+    bool level = (dir * DIR_SIGN[i]) > 0;
+    GPIO_DATA(DIR_PORT, DIR_BIT[i]) = level ? DIR_BIT[i] : 0;
+}
 
 void steppers_init(void)
 {
@@ -53,67 +60,98 @@ void steppers_init(void)
 void steppers_enable(bool on)
 {
     GPIO_DATA(EN_PORT, EN_PIN) = on ? 0 : EN_PIN;   /* ~ENABLE: low = driver on */
-    if (on) delay_ms(2);                            /* let the DRV8825 charge pumps come up */
+    if (on) delay_ms(2);                            /* let the charge pumps come up */
+}
+
+void steppers_estop(void)
+{
+    disable_irq();
+    g_estop = true;
+    for (int i = 0; i < N_AXES; i++) { g_target[i] = g_pos[i]; g_rate[i] = 0; g_acc[i] = 0; }
+    enable_irq();
+    GPIO_DATA(STEP_PORT, STEP_MASK) = 0;
+    /* drivers stay enabled on purpose: see the header */
+}
+
+void steppers_clear_estop(void) { g_estop = false; }
+bool steppers_stopped(void) { return g_estop; }
+
+void steppers_seed(const int32_t steps[N_AXES])
+{
+    disable_irq();
+    for (int i = 0; i < N_AXES; i++) {
+        g_pos[i] = steps[i]; g_target[i] = steps[i]; g_rate[i] = 0; g_acc[i] = 0;
+    }
+    enable_irq();
 }
 
 bool steppers_busy(void)
 {
-    for (int i = 0; i < N_AXES; i++) if (g_remaining[i]) return true;
+    for (int i = 0; i < N_AXES; i++) if (g_pos[i] != g_target[i]) return true;
     return false;
 }
 
 void steppers_wait(void) { while (steppers_busy()) { __asm volatile ("wfi"); } }
-
 int32_t steppers_position_steps(int axis) { return g_pos[axis]; }
+uint32_t steppers_millis(void) { return g_ticks / (ISR_HZ / 1000u); }
+
+bool steppers_ctrl_due(void)
+{
+    if (!g_ctrl_due) return false;
+    g_ctrl_due = false;
+    return true;
+}
+
+void steppers_stream(const int32_t target_steps[N_AXES], uint32_t ticks)
+{
+    if (g_estop || ticks == 0) return;
+    disable_irq();
+    for (int i = 0; i < N_AXES; i++) {
+        int32_t d = target_steps[i] - g_pos[i];
+        g_target[i] = target_steps[i];
+        uint32_t mag = (uint32_t)(d < 0 ? -d : d);
+        /* one step per tick is the ceiling; anything more is a commanded speed
+           the hardware cannot produce, so clamp rather than silently alias */
+        uint32_t rate = (mag << 16) / ticks;
+        g_rate[i] = rate > 65536u ? 65536u : rate;
+        if (d) set_dir_pin(i, d > 0 ? +1 : -1);
+    }
+    enable_irq();
+}
 
 void steppers_move(const float delta_mm[N_AXES], float speed_mm_s)
 {
-    int32_t steps[N_AXES];
-    int32_t longest = 0;
-
+    int32_t tgt[N_AXES];
+    float longest = 0.0f;
     for (int i = 0; i < N_AXES; i++) {
         float s = delta_mm[i] * STEPS_PER_MM;
-        steps[i] = (int32_t)(s < 0 ? s - 0.5f : s + 0.5f);
-        int32_t a = steps[i] < 0 ? -steps[i] : steps[i];
+        tgt[i] = g_pos[i] + (int32_t)(s < 0 ? s - 0.5f : s + 0.5f);
+        float a = s < 0 ? -s : s;
         if (a > longest) longest = a;
     }
-    if (longest == 0) return;
-
-    /* The longest axis runs at the commanded speed; the others are scaled down
-       so all four finish on the same tick. One step per tick is the ceiling. */
-    float fastest = speed_mm_s * STEPS_PER_MM;          /* steps per second */
-    if (fastest > (float)ISR_HZ) fastest = (float)ISR_HZ;
-    float rate_fast = fastest / (float)ISR_HZ;          /* steps per tick */
-
-    disable_irq();
-    for (int i = 0; i < N_AXES; i++) {
-        int32_t a = steps[i] < 0 ? -steps[i] : steps[i];
-        g_dir[i] = (steps[i] >= 0) ? +1 : -1;
-        g_remaining[i] = a;
-        g_acc[i] = 0;
-        g_rate[i] = (uint32_t)(rate_fast * ((float)a / (float)longest) * 65536.0f);
-        int8_t level = (g_dir[i] * DIR_SIGN[i]) > 0;
-        GPIO_DATA(DIR_PORT, DIR_BIT[i]) = level ? DIR_BIT[i] : 0;
-    }
-    enable_irq();
-    delay_ms(1);     /* DRV8825 wants DIR stable ~650 ns before a STEP edge */
+    if (longest < 0.5f) return;
+    float sps = speed_mm_s * STEPS_PER_MM;
+    if (sps > (float)ISR_HZ) sps = (float)ISR_HZ;
+    uint32_t ticks = (uint32_t)(longest / sps * (float)ISR_HZ);
+    steppers_stream(tgt, ticks ? ticks : 1u);
+    delay_ms(1);   /* DIR must be stable ~650 ns before a STEP edge */
 }
-
-uint32_t steppers_millis(void) { return g_ticks / (ISR_HZ / 1000u); }
 
 void SysTick_Handler(void)
 {
     uint32_t fire = 0;
     g_ticks++;
+    if (g_ticks % TICKS_PER_CTRL == 0) g_ctrl_due = true;
+    if (g_estop) return;
 
     for (int i = 0; i < N_AXES; i++) {
-        if (!g_remaining[i]) continue;
+        int32_t d = g_target[i] - g_pos[i];
+        if (!d) continue;
         g_acc[i] += g_rate[i];
         if (g_acc[i] >= 65536u) {
             g_acc[i] -= 65536u;
             fire |= STEP_BIT[i];
-            g_pos[i] += g_dir[i];
-            g_remaining[i]--;
+            g_pos[i] += (d > 0) ? +1 : -1;
         }
     }
     if (!fire) return;

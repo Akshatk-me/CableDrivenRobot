@@ -2,7 +2,7 @@
 #   nix develop .#firmware
 #   make blink && make flash-blink
 #   make steppers && make flash-steppers
-TARGETS   := blink steppers
+TARGETS   := blink steppers control
 CROSS     := arm-none-eabi-
 CC        := $(CROSS)gcc
 OBJCOPY   := $(CROSS)objcopy
@@ -17,6 +17,7 @@ LDFLAGS    = $(CPU) -T tm4c123gh6pm.ld -nostartfiles -Wl,--gc-sections \
 COMMON    := src/startup.c src/sysclk.c
 SRC_blink    := $(COMMON) src/blink.c
 SRC_steppers := $(COMMON) src/steppers.c src/cable.c src/main_steppers.c
+SRC_control  := $(COMMON) src/steppers.c src/cable.c src/geom.c src/planner.c src/uart.c src/main_control.c
 
 all: $(TARGETS)
 

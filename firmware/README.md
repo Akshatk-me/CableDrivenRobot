@@ -68,13 +68,40 @@ Per driver, besides STEP/DIR/~EN:
 - **PF0 and PD7** are NMI pins and need a GPIOLOCK/GPIOCR unlock dance before they're GPIO.
   Nothing here uses them.
 
-## What the two programs do
+## What the three programs do
 
 **blink** — green LED, 2 Hz, on the 16 MHz internal oscillator with no PLL, so there is nothing
 that can hang before the first blink. 488 bytes. If this doesn't run, the problem is the board,
 the cable or the udev rule, not your code.
 
-**steppers** — 80 MHz via the PLL. SysTick fires at 20 kHz; each tick adds a Q16 rate to a
+**control** — the real thing, and what `just control` flashes. Inverse kinematics, the
+trapezoid between two points, the soft limits and the stretch model all run on the TIVA; the host
+only sends intent. One ASCII line in, one line out, 115200 on the ICDI virtual COM port:
+
+| command | effect |
+|---|---|
+| `PING` | `OK PONG` |
+| `STATUS` | `ST <state> <x y z> <l1..l4> <s1..s4>`, also pushed at 10 Hz |
+| `LIMITS` | the soft box and the feed/accel ceilings |
+| `HOME x y z` | declare the current pose; seeds the cable lengths from IK |
+| `MOVE x y z [feed]` | coordinated Cartesian move |
+| `JOG dx dy dz [feed]` | relative |
+| `ACCEL a` | default 150 mm/s², ceiling 600 |
+| `EN 0\|1` | driver enable |
+| `STOP` / `CLEAR` | e-stop and release |
+
+States: `NOHOME` → `IDLE` → `MOVING`, plus `ESTOP`. LED: blue not homed, green ready, flashing
+green moving, red e-stopped. SW1 on the LaunchPad is a host-independent e-stop.
+
+The IK is the tangent model of ADR-0009, not a straight line to the axis, and it agrees with
+`sim/cdpr/kinematics.py` to 1.7e-13 mm over the work area — the two are the same model, so a
+simulation result means something about the machine.
+
+**E-stop keeps the coils energised on purpose.** `~ENABLE` high frees the motors and a suspended
+platform then falls. `STOP` halts stepping and holds. Cutting VMOT (the latching switch, BOM 14)
+does drop it, which is correct for a real emergency and wrong for an everyday stop.
+
+**steppers** — bench demo without the planner, 80 MHz via the PLL. SysTick fires at 20 kHz; each tick adds a Q16 rate to a
 per-axis accumulator and emits a step pulse on overflow (a DDA, so all four axes start and finish
 together). Pulses are ~3 µs high against the DRV8825's 1.9 µs minimum. Max step rate is the tick
 rate, 20 kHz — at 51.7 steps/mm that's 387 mm/s of cable, far more than you need.
@@ -102,3 +129,21 @@ geometry isn't changing, but the compensation keeps commanding small corrections
 **Not modelled, and more important than either:** constructional stretch. A new braid gives up
 1–3 % the first few times it's loaded, permanently. No model tracks that. Pre-stretch every cable
 at 2–3× working tension for a few minutes *before* homing, or your first hour is all bedding-in.
+
+
+## Control panel
+
+```
+just ui          # or: uv run python host/cdpr_ui.py
+just control     # flash the controller, then open the UI
+```
+
+`host/cdpr_ui.py` (Tkinter, no extra system packages) finds the board by USB VID:PID like
+everything else here. It shows a top view of the work area with the pulleys, the cables and the
+platform, click-to-set-target, jog pad with a step-size selector, arrow-key jogging, live cable
+lengths and step counts, and the raw protocol in a pane at the bottom so nothing is hidden.
+
+The point of it is to make mistakes hard: targets are bounds-checked and drawn on the map before
+they are sent, jog and Go stay disabled until the board reports it is homed, `Set home` asks for
+confirmation because it redefines the coordinate frame, and unticking `drivers enabled` warns
+that the platform will drop. Space or Escape is STOP, from anywhere in the window.

@@ -5,6 +5,8 @@
 
 #define N_AXES 4
 #define ISR_HZ 20000u                 /* step-generator tick; also the max step rate */
+#define CTRL_HZ 200u                  /* planner rate; ISR_HZ must divide by it exactly */
+#define TICKS_PER_CTRL (ISR_HZ / CTRL_HZ)
 
 /* Geometry, from sim/params.yaml and hardware/CAD/cdpr_frame_v2.
    drum_R_eff = 9.85 mm is the CABLE CENTRELINE radius on the winch drum, not
@@ -16,11 +18,24 @@
 
 void steppers_init(void);
 void steppers_enable(bool on);        /* ~ENABLE is active low and shared by all four */
-/* Start a coordinated move: every axis starts and finishes together, and the
-   fastest axis runs at speed_mm_s. Lengths are CABLE PAYOUT: + lets cable out. */
+
+/* Streaming interface, used by the planner: go to these absolute step counts,
+   arriving in `ticks` step-generator ticks. Called once per control period. */
+void steppers_stream(const int32_t target_steps[N_AXES], uint32_t ticks);
+
+/* One-shot relative move, for bench testing without the planner. */
 void steppers_move(const float delta_mm[N_AXES], float speed_mm_s);
-bool steppers_busy(void);
-void steppers_wait(void);
+
+/* E-stop. Stops stepping at once but LEAVES THE COILS ENERGISED: this is a
+   suspended robot, and disabling the drivers would drop the platform. */
+void steppers_estop(void);
+void steppers_clear_estop(void);
+bool steppers_stopped(void);
+
+void    steppers_seed(const int32_t steps[N_AXES]);   /* homing: adopt without moving */
+bool    steppers_busy(void);
+void    steppers_wait(void);
 int32_t steppers_position_steps(int axis);
-uint32_t steppers_millis(void);   /* since steppers_init() */
+uint32_t steppers_millis(void);
+bool    steppers_ctrl_due(void);      /* true once per control period, self-clearing */
 #endif

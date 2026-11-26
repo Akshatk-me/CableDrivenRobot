@@ -142,6 +142,14 @@ doctor:
     fi
     exit $ok
 
+# control panel: the UI that drives the robot
+ui:
+    @cd {{ justfile_directory() }} && uv run python host/cdpr_ui.py
+
+# flash the full controller (IK + planner on the board) and open the UI
+control: (flash "control")
+    @just ui
+
 # check it is safe to unplug, and say what is holding it if not
 eject:
     #!/usr/bin/env bash
