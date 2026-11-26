@@ -45,16 +45,6 @@ static const pin_t STEP_PIN[4] = {
 #define PERIOD_US   5000u       /* 200 steps/s */
 #define PULSE_US       5u
 
-static void delay_us(uint32_t us)
-{
-    STCTRL = 0;
-    STRELOAD = (g_cpu_hz / 1000000u) * us - 1u;
-    STCURRENT = 0;
-    STCTRL = 0x05;
-    while ((STCTRL & 0x00010000u) == 0) { }
-    STCTRL = 0;
-}
-
 static void out(uint32_t port, uint32_t bit)
 {
     gpio_enable_port(port);

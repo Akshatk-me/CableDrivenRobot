@@ -52,8 +52,13 @@ static const pin_t DIR_PIN[N_AXES] = {
     { GPIOB, 1u << 5 }, { GPIOB, 1u << 1 }, { GPIOE, 1u << 5 }, { GPIOA, 1u << 5 },
 };
 
-/* A cable that pays OUT is + ; flip an entry if a motor turns the wrong way. */
-static const int8_t DIR_SIGN[N_AXES] = { +1, +1, +1, +1 };
+/* A cable that pays OUT is + ; flip an entry if a motor turns the wrong way.
+   Measured on the bench with src/onemotor.c (DIR HIGH leg = the + direction):
+     axis 1  right-bottom drum   DIR HIGH pays out   -> +1
+     axis 2  left-top drum       vibrates, no rotation (coil pairing) -- unknown
+     axis 3  not yet observed
+     axis 4  DIR HIGH pulls in   -> -1                                        */
+static const int8_t DIR_SIGN[N_AXES] = { +1, +1, +1, -1 };
 
 /* STEP pins now span three ports, so the ISR pulses one masked write per port
    rather than one for the lot. Built once at init. */
@@ -78,6 +83,9 @@ static volatile uint32_t g_acc[N_AXES];
 static volatile uint32_t g_ticks;
 static volatile bool     g_estop;
 static volatile bool     g_ctrl_due;
+/* STEP must stay high >= 1.9 us (DRV8825). A fixed loop count would be five
+   times longer in real time at 16 MHz than at 80, so derive it from the clock. */
+static volatile uint32_t g_pulse_loops = 40;
 
 static void set_dir_pin(int i, int8_t dir)
 {
@@ -120,7 +128,8 @@ void steppers_init(void)
     GPIO_DR8R(AUXGND_PORT) |= AUXGND_PIN;
     GPIO_DATA(AUXGND_PORT, AUXGND_PIN) = 0;
 
-    STRELOAD = (F_CPU_HZ / ISR_HZ) - 1u;
+    g_pulse_loops = (g_cpu_hz / 1000000u) * 3u / 4u;   /* ~3 us, 4 cycles a turn */
+    STRELOAD = (g_cpu_hz / ISR_HZ) - 1u;
     STCURRENT = 0;
     SHPR3 = (SHPR3 & 0x00FFFFFF) | (1u << 29);   /* SysTick priority 1 */
     STCTRL = 0x07;                                /* core clock, interrupt, enable */
@@ -248,7 +257,6 @@ void SysTick_Handler(void)
     if (!any) return;
 
     for (int k = 0; k < s_nports; k++) GPIO_DATA(s_port[k], s_portmask[k]) = fire[k];
-    /* DRV8825 needs >= 1.9 us high. ~3 us at 80 MHz, well inside the 50 us tick. */
-    for (volatile int d = 0; d < 40; d++) { __asm volatile ("nop"); }
+    for (volatile uint32_t d = 0; d < g_pulse_loops; d++) { __asm volatile ("nop"); }
     for (int k = 0; k < s_nports; k++) GPIO_DATA(s_port[k], s_portmask[k]) = 0;
 }

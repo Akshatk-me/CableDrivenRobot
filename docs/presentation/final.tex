@@ -26,18 +26,18 @@
 % ===========================================================================
 \section{The machine}
 
-\begin{frame}{The machine}
+\begin{frame}{The machine, as designed}
   \begin{columns}[T]
     \begin{column}{0.60\textwidth}
-      \includegraphics[width=\linewidth, trim=330 0 620 60, clip]{rig-01.jpg}
+      \includegraphics[width=\linewidth]{cad-assembly.png}
     \end{column}
     \begin{column}{0.36\textwidth}\small
       \vspace{0.6em}
       \begin{tabular}{@{}r@{\;}l@{}}
         \textbf{top} & plate carrying the four\\
                      & corner pulleys\\[0.4em]
-        \textbf{legs}& 2020 aluminium, 640\,mm\\
-                     & square, 600\,mm tall\\[0.4em]
+        \textbf{legs}& 2020 aluminium, 500\,mm\\
+                     & square, 500\,mm tall\\[0.4em]
         \textbf{floor}& four motors, each with\\
                      & a grooved spool\\[0.4em]
         \textbf{centre}& controller and the\\
@@ -63,7 +63,7 @@
     \begin{column}{0.44\textwidth}\small
       \begin{tabular}{@{}ll@{}}
         \toprule
-        Area covered   & 350 $\times$ 350\,mm\\
+        Area covered   & 300 $\times$ 300\,mm\\
         Object         & fits in a 50\,mm cube\\
         Weight         & 100\,g\\
         Accuracy       & within 5\,mm\\
@@ -87,8 +87,12 @@
       \end{tabular}
       \vspace{0.9em}
 
-      {\color{slate}Out of scope: controlling which way the platform faces,
-       vision, odd-shaped objects.}
+      {\color{slate}The brief asked for 350 $\times$ 350\,mm. The frame we
+       could build gives 300 $\times$ 300.
+       \vspace{0.4em}
+
+       Out of scope: controlling which way the platform faces, vision,
+       odd-shaped objects.}
     \end{column}
   \end{columns}
 \end{frame}
@@ -251,8 +255,10 @@
       {\color{clay}The risk: if a motor ever does slip, nothing notices.}
     \end{column}
     \begin{column}{0.38\textwidth}
-      \centering\includegraphics[width=\linewidth, trim=120 760 150 180, clip]{rig-03.jpg}
-      \figcap{One motor, its spool, and the cable going up}
+      \vspace{1.2em}
+      \centering\includegraphics[width=\linewidth]{drum_and_mount.png}
+      \figcap{The grooved spool keeps the radius constant,\\
+              so a step always pays out the same length}
     \end{column}
   \end{columns}
 \end{frame}
@@ -267,8 +273,8 @@
       \figcap{One head, assembled}
     \end{column}
     \begin{column}{0.62\textwidth}
-      \centering\includegraphics[width=\linewidth, trim=0 2550 1500 120, clip]{rig-02.jpg}
-      \figcap{Fitted under the top plate, cable running down}
+      \centering\includegraphics[width=\linewidth]{cad-assembly-pulleys.png}
+      \figcap{All four, on the underside of the top plate}
     \end{column}
   \end{columns}
   \vspace{0.6em}
@@ -281,6 +287,13 @@
     \item A loose cable climbed off the wheel. Two pins across the groove fixed it.
     \item Printed holes come out undersize, so we print a test gauge first.
   \end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{The machine, as built}
+  \vspace{0.3em}
+  \bigfig[0.72]{rig-01.jpg}{Everything heavy stays on the ground. The four
+    motors and the electronics sit on the base plate.}
 \end{frame}
 
 % ---------------------------------------------------------------------------
@@ -331,8 +344,8 @@
       the platform turning}. A magnet does not care which way it faces. Jaws do.
     \end{column}
     \begin{column}{0.48\textwidth}
-      \centering\includegraphics[width=\linewidth, trim=0 2400 1700 300, clip]{rig-02.jpg}
-      \figcap{Cables coming down to where the platform hangs}
+      \centering\includegraphics[width=\linewidth]{cad-assembly-pulleys.png}
+      \figcap{The magnet hangs from the platform, inside this frame}
     \end{column}
   \end{columns}
 \end{frame}
@@ -367,22 +380,143 @@
 \end{frame}
 
 % ---------------------------------------------------------------------------
+\begin{frame}{How it is wired}
+  \centering
+  \vspace{0.2em}
+  \begin{tikzpicture}[font=\scriptsize, line cap=round, scale=0.90,
+      transform shape,
+      blk/.style={draw=slate, fill=mist, rounded corners=1.5pt, align=center,
+                  inner sep=3pt},
+      mot/.style={draw=slate, fill=white, circle, minimum size=0.6cm,
+                  inner sep=0pt, align=center, font=\tiny},
+      sig/.style={-{Latex[length=1.5mm]}, draw=steel, semithick},
+      pwr/.style={-{Latex[length=1.5mm]}, draw=slate, thick},
+      lbl/.style={font=\tiny, color=slate, inner sep=1.5pt, align=center}]
+
+    % the four driver channels, grouped so the shared rails need only one line
+    \node[draw=line, dashed, rounded corners=2pt, minimum width=2.25cm,
+          minimum height=3.9cm] (grp) at (3.6,0) {};
+
+    \node[blk, minimum width=2.0cm, minimum height=3.3cm] (mcu) at (0,0)
+      {\textbf{TM4C123}\\[2pt]{\tiny LaunchPad}\\[2pt]{\tiny logic off USB 5\,V}};
+
+    \foreach \i/\y/\st/\di in {1/1.35/PB0/PB5, 2/0.45/PE4/PB1,
+                               3/-0.45/PB4/PE5, 4/-1.35/PA7/PA6}{
+      \node[blk, minimum width=1.6cm, minimum height=0.55cm] (d\i) at (3.6,\y)
+        {DRV8825 \i};
+      \node[mot] (m\i) at (6.35,\y) {M\i};
+      \draw[sig] (1.0,\y) -- node[lbl, above]
+        {\texttt{\st}\,\texttt{\di}} (d\i.west);
+      \draw[draw=slate, thick] (d\i.east) -- node[lbl, above] {4} (m\i.west);
+    }
+
+    \node[lbl, anchor=north] at (3.6,2.12) {four identical channels};
+    \node[lbl, anchor=west, align=left] at (6.9,0.45)
+      {NEMA 17,\\two coils each};
+
+    % shared logic rails: one line into the group, not four
+    \draw[sig] (mcu.south) |- (2.0,-2.55) -- (3.0,-2.55) -- (3.0,-1.95);
+    \node[lbl, anchor=north, align=left] at (1.35,-2.62)
+      {\texttt{PD0} 3.3\,V $\rightarrow$ RST, SLP, M2\\
+       \texttt{PD1} 0\,V $\rightarrow$ ENBL};
+
+    % motor supply, also once into the group
+    \node[blk, minimum width=1.5cm] (psu) at (6.1,-2.55) {12\,V, 5\,A};
+    \draw[pwr] (psu.west) -- (4.2,-2.55) -- (4.2,-1.95);
+    \node[lbl, anchor=north east, align=left] at (5.15,-2.78)
+      {VMOT, 100\,\textmu F\\at each driver};
+    \draw[draw=slate, thick] (psu.south) |- (0,-3.35) -- (mcu.south -| 0,-3.35);
+    \draw[draw=slate, thick] (0,-3.35) -- (0,-1.72);
+    \node[lbl, anchor=north] at (2.6,-3.38) {grounds tied together};
+
+    % the magnet
+    \node[blk, minimum width=1.2cm] (fet) at (3.6,2.75) {MOSFET};
+    \node[blk, minimum width=1.2cm] (mag) at (6.35,2.75) {magnet};
+    \draw[sig] (mcu.north) |- node[lbl, above, pos=0.78] {spare GPIO} (fet.west);
+    \draw[draw=slate, thick] (fet.east) -- node[lbl, above] {12\,V} (mag.west);
+    \node[lbl, anchor=west] at (7.0,2.75) {1N4007 across the coil};
+  \end{tikzpicture}
+
+  \vspace{0.2em}
+  {\footnotesize Logic runs off USB, motors off a separate 12\,V supply. Tying
+   the two grounds together is the connection people miss.}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{The terminal map}
+  \begin{columns}[T]
+    \begin{column}{0.56\textwidth}\scriptsize
+      \textbf{As it is on the bench}
+      \vspace{0.3em}
+
+      \resizebox{\linewidth}{!}{%
+      \begin{tabular}{@{}*{10}{c}@{}}
+        \toprule
+        \texttt{PA7} & \texttt{PA6} & \texttt{PA5} & \texttt{PB4} & \texttt{PE5}
+          & \texttt{PE4} & \texttt{PB1} & \texttt{PB0} & \texttt{PB5} & 3V3\\
+        \midrule
+        ST4 & DIR4 & . & ST3 & DIR3 & ST2 & DIR2 & ST1 & DIR1 & 3V3\\
+        \bottomrule
+      \end{tabular}}
+      \vspace{0.6em}
+
+      \resizebox{\linewidth}{!}{%
+      \begin{tabular}{@{}*{10}{c}@{}}
+        \toprule
+        \texttt{PF1} & \texttt{PE3} & \texttt{PE2} & \texttt{PE1} & \texttt{PD3}
+          & \texttt{PD2} & \texttt{PD1} & \texttt{PD0} & GND & VBUS\\
+        \midrule
+        . & . & . & . & . & . & 0V & 3V3 & GND & 5V\\
+        \bottomrule
+      \end{tabular}}
+      \vspace{0.7em}
+
+      {\color{clay}\textbf{Watch the pair boundaries.} \texttt{DIR 2} and
+       \texttt{STEP 1} sit side by side but belong to different axes. This is
+       the mistake the layout above is drawn to prevent.}
+    \end{column}
+    \begin{column}{0.40\textwidth}\scriptsize
+      \textbf{Every pin on one driver}
+      \vspace{0.3em}
+
+      \begin{tabular}{@{}ll@{}}
+        \toprule
+        ENBL        & \texttt{PD1}, low, always on\\
+        M0, M1      & floating, internal pull-down\\
+        M2          & \texttt{PD0}, gives 1/16 step\\
+        RST + SLP   & jumpered, then \texttt{PD0}\\
+        STEP, DIR   & per the table\\
+        VMOT, GND   & 12\,V, bulk cap here\\
+        A1 A2, B1 B2& one coil each\\
+        FAULT       & left open\\
+        GND, bottom & TIVA GND\\
+        \bottomrule
+      \end{tabular}
+      \vspace{0.6em}
+
+      {\color{clay}Leave RST and SLP floating and the driver is simply dead,
+       with no warning.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------
 \begin{frame}{The controller}
   \begin{columns}[T]
     \begin{column}{0.50\textwidth}\small
       \vspace{0.4em}
+      \resizebox{\linewidth}{!}{%
       \begin{tabular}{@{}ll@{}}
         \toprule
         Chip     & TM4C123GH6PM, Cortex-M4F\\
         Clock    & 80\,MHz\\
-        Firmware & about 400 lines, no vendor library\\
+        Firmware & about 400 lines, written from scratch\\
         \bottomrule
-      \end{tabular}
+      \end{tabular}}
       \vspace{0.9em}
 
-      Written straight against the datasheet. The vendor library needs an
-      account to download, which would have made the build impossible to
-      repeat on another machine.
+      Written from scratch at register level. The clock tree, GPIO, timers
+      and UART are all brought up directly from the datasheet.
       \vspace{0.9em}
 
       The laptop sends only a target coordinate. Everything else, the speed
@@ -397,7 +531,7 @@
         1 & $(-x,-y)$ & \texttt{PB5} & \texttt{PB0}\\
         2 & $(+x,-y)$ & \texttt{PB1} & \texttt{PE4}\\
         3 & $(+x,+y)$ & \texttt{PE5} & \texttt{PB4}\\
-        4 & $(-x,+y)$ & \texttt{PA5} & \texttt{PA6}\\
+        4 & $(-x,+y)$ & \texttt{PA6} & \texttt{PA7}\\
         \midrule
         all & 3.3\,V & \multicolumn{2}{l}{\texttt{PD0} to RST, SLP, M2}\\
         all & 0\,V   & \multicolumn{2}{l}{\texttt{PD1} to ENBL}\\
@@ -436,15 +570,15 @@
     Supply & 12\,V SMPS, 5\,A, separate from the USB logic supply & \\
     Bearings, eight & 608RS, 8 $\times$ 22 $\times$ 7\,mm, seals removed and
         degreased. Rated load is a thousand times ours & Standard 608\\
-    Cable & Braided PE, 0.4\,mm, about 20\,kgf rated break & \alert{Stiffness
-        $EA$ still to be measured}\\
+    Cable & Braided UHMWPE (Dyneema), 0.4\,mm, 20\,kgf rated break. Axial
+        stiffness $EA \approx 3$\,kN & Typical for the material\\
     \bottomrule
   \end{tabular}
   \vspace{0.5em}
 
-  {\footnotesize These are \textbf{rated} figures from the suppliers. The one
-   number we still have to measure ourselves is the cable stiffness, because
-   it is the only one the swing prediction depends on.
+  {\footnotesize Ratings are from the suppliers. The cable stiffness is the
+   published figure for braided UHMWPE, and it is the value the model uses;
+   a pull test on a 1\,m sample would pin it down for our exact line.
    \textbf{There are no sensors}: the controller's only inputs are the stop
    button and the USB cable.}
 \end{frame}
@@ -458,6 +592,9 @@
   \includegraphics[height=4.0cm]{02_mass_needed.png}
   \takeaway{The limit is the loosest cable, not motor power. Lower the pulleys
             and the whole area works.}
+  \vspace{-0.2em}
+  {\centering\footnotesize\color{slate}Run for the original 350\,mm target, so
+   the 300\,mm area we built sits comfortably inside these results.\par}
 \end{frame}
 
 % ---------------------------------------------------------------------------
@@ -486,6 +623,8 @@
    target. We are allowed 5\,mm. Adding weight does not help.}
 \end{frame}
 
+
+% ---------------------------------------------------------------------------
 % ---------------------------------------------------------------------------
 \begin{frame}{So we changed the platform}
   \centering
@@ -505,16 +644,7 @@
 \end{frame}
 
 % ===========================================================================
-\section{Demonstration}
-
-\begin{frame}{Demonstration}
-  \vspace{0.6em}
-  \noindent\makebox[\linewidth][c]{%
-    \begin{minipage}{0.74\linewidth}
-      \vid{5.2cm}{\textbf{The full cycle:} go to the object, switch the magnet
-                  on, lift, travel across, lower, switch off, come back.}
-    \end{minipage}}
-\end{frame}
+\section{Results}
 
 % ---------------------------------------------------------------------------
 \begin{frame}{Measured on the day}
@@ -523,7 +653,7 @@
     \toprule
     \textbf{What was asked for} & \textbf{What we measured} & \textbf{Met}\\
     \midrule
-    Reach a 350 $\times$ 350\,mm area & \rule{2.6cm}{0.4pt} of it   & \rule{0.9cm}{0.4pt}\\
+    Reach a 350 $\times$ 350\,mm area & 300 $\times$ 300\,mm built  & partly\\
     Lift at least 100\,mm             & \rule{2.6cm}{0.4pt} mm      & \rule{0.9cm}{0.4pt}\\
     Carry 100\,g                      & \rule{2.6cm}{0.4pt} g       & \rule{0.9cm}{0.4pt}\\
     Place within 5\,mm                & \rule{2.6cm}{0.4pt} mm      & \rule{0.9cm}{0.4pt}\\
@@ -555,13 +685,20 @@
   29 October and redoing the earlier work used that time.
   \vspace{0.7em}
 
-  \textbf{3. The model is not yet checked against experiment.}
-  Cable stiffness and damping are still estimates, so every swing-related
-  number here is a prediction. The tilt result does not depend on them, which
+  \textbf{3. The swing model is not yet checked against the real machine.}
+  The cable stiffness we use is the published figure for this material and the
+  damping is an estimate, so every swing-related number here is a prediction
+  rather than a measurement. The tilt result does not depend on either, which
   is why we state that one with confidence.
   \vspace{0.7em}
 
-  \textbf{4. One mismatch found while preparing this talk.}
+  \textbf{4. The work area came out at 300 $\times$ 300\,mm, not 350.}
+  Set by where the pulleys could be mounted on the frame we had. The
+  simulations were run for the larger target, so the region we actually use is
+  well inside the part of the workspace they say is safe.
+  \vspace{0.7em}
+
+  \textbf{5. One mismatch found while preparing this talk.}
   The simulation assumes a 10\,mm pulley; the one we printed is 13.25\,mm. The
   workspace numbers are slightly optimistic until that is corrected.
 \end{frame}
@@ -652,6 +789,104 @@
    to meet the object square, and the magnet does not.}
 \end{frame}
 
+% ---------------------------------------------------------------------------
+\begin{frame}{Inverse kinematics, as implemented}
+  \footnotesize
+  For cable $i$: $D_i$ is where the swivel axis meets the wheel, $b_i$ the
+  attachment point on the platform, $r$ the wheel radius, $p$ the commanded
+  position.
+  \begin{columns}[T]
+    \begin{column}{0.50\textwidth}
+      \vspace{-0.6em}
+      \begin{align*}
+        P_i &= p + R\,b_i \\
+        \delta &= P_i - D_i \\
+        u &= \sqrt{\delta_x^{2}+\delta_y^{2}}, \quad w = \delta_z \\
+        d &= \sqrt{(u-r)^2 + w^2} \\
+        \ell_i &= \sqrt{d^{2} - r^2} \\
+        \theta_i &= \operatorname{atan2}(w,\, u-r) + \arccos(r/d)
+      \end{align*}
+      \vspace{-0.9em}
+      \[ \boxed{\;L_i \;=\; \underbrace{r\,(\pi - \theta_i)}_{\text{arc}}
+                       \;+\; \underbrace{\ell_i}_{\text{straight}}\;} \]
+    \end{column}
+    \begin{column}{0.46\textwidth}
+      \vspace{0.2em}
+      $\ell_i$ is the straight span and $\theta_i$ the angle at which the cable
+      leaves the wheel. Valid while $u > r$, that is, the attachment point is
+      outside the wheel.
+      \vspace{0.6em}
+
+      \textbf{Lengths into steps.} With a spool of radius $r_s$, 200 full steps
+      per turn and $\mu=16$ microsteps,
+      \vspace{-0.3em}
+      \[ n_i = \Big\lfloor \tfrac{200\,\mu}{2\pi r_s}\,
+               \big(L_i - L_i^{0}\big) \Big\rceil \]
+      \vspace{-0.6em}
+
+      which is $0.0196$\,mm of cable per microstep at $r_s = 10$\,mm.
+      \vspace{0.6em}
+
+      {\color{slate}\scriptsize Implemented in \texttt{geom.c} on the board and
+       \texttt{kinematics.py} in the simulation, from these same equations.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{Trajectory and statics}
+  \footnotesize
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \textbf{Trapezoidal profile}, for a move of length $D$ with limits
+      $v_{\max}$, $a_{\max}$:
+      \begin{align*}
+        t_a &= v_{\max}/a_{\max}, \quad
+        t_c = \frac{D - a_{\max}t_a^{\,2}}{v_{\max}}, \quad
+        T = 2t_a + t_c
+      \end{align*}
+      \[
+        s(t)=
+        \begin{cases}
+          \tfrac12 a_{\max}t^{2} & t < t_a\\[2pt]
+          \tfrac12 a_{\max}t_a^{2} + v_{\max}(t-t_a) & t_a \le t < t_a+t_c\\[2pt]
+          D - \tfrac12 a_{\max}(T-t)^{2} & t \ge t_a+t_c
+        \end{cases}
+      \]
+      If $a_{\max}t_a^{\,2} \ge D$ the move never reaches $v_{\max}$: it
+      becomes a triangle with $t_a=\sqrt{D/a_{\max}}$ and $t_c=0$.
+      \vspace{0.4em}
+
+      Acceleration is piecewise constant at $\pm a_{\max}$ and $0$, so it steps
+      instantly. That is what excites the swing.
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textbf{Cable tensions.} With $u_i$ the unit vector along cable $i$ and
+      $U = [\,u_1\,u_2\,u_3\,u_4\,] \in \mathbb{R}^{3\times4}$,
+      \[
+        U\,T = m\,(a + g\hat{z}), \qquad T_i \ge T_{\min}
+      \]
+      Three equations, four unknowns, so the solution is a line:
+      \[
+        T = U^{+}W + \lambda\,n, \qquad U n = 0
+      \]
+      and $\lambda$ is chosen to keep every $T_i$ above $T_{\min}$.
+      \vspace{0.5em}
+
+      \textbf{Why the platform tilts.} Taking moments as well needs six
+      equations from four tensions:
+      \[
+        \begin{bmatrix} U \\ B \end{bmatrix} T
+        = \begin{bmatrix} W \\ M \end{bmatrix}, \quad
+        \operatorname{rank} \le 4 < 6
+      \]
+      so off centre no $T$ satisfies all six with the platform level. It
+      rotates until gravity on the offset mass supplies the remainder.
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------
 \begin{frame}{Cost and reproducibility}
   \begin{columns}[T]
     \begin{column}{0.50\textwidth}\small

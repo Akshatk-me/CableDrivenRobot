@@ -163,12 +163,13 @@ int main(void)
     uint32_t last_tx = 0, blink = 0;
     bool sw_prev = true;
 
-    clock_init_80mhz();
+    bool pll = clock_init_80mhz();
     portf_init();
     uart_init(115200);
     steppers_init();
     steppers_enable(true);
-    uart_printf("OK CDPR ready, active axes mask 0x%d\n", (int)AXIS_MASK);
+    uart_printf("OK CDPR ready, axes 0x%d, clock %u Hz%s\n", (int)AXIS_MASK,
+                (unsigned)g_cpu_hz, pll ? "" : "  (PLL DID NOT LOCK: check the 16 MHz crystal)");
 
     for (;;) {
         if (uart_line(line, sizeof line)) handle(line);

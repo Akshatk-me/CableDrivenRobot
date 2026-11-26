@@ -4,6 +4,7 @@
 #ifndef TM4C123_H
 #define TM4C123_H
 #include <stdint.h>
+#include <stdbool.h>
 
 #define REG(a) (*(volatile uint32_t *)(a))
 
@@ -46,9 +47,16 @@ static inline void enable_irq(void)  { __asm volatile ("cpsie i"); }
 static inline void disable_irq(void) { __asm volatile ("cpsid i"); }
 
 extern volatile uint32_t g_cpu_hz;   /* 16 MHz PIOSC at reset, 80 MHz after clock_init_80mhz() */
-void clock_init_80mhz(void);
+bool clock_init_80mhz(void);   /* false => PLL did not lock, running at PIOSC_HZ */
 void gpio_enable_port(uint32_t port);
 void delay_ms(uint32_t ms);
+void delay_us(uint32_t us);   /* DWT cycle counter: immune to debug reads */
 
-#define F_CPU_HZ 80000000u
+/* Data Watchpoint and Trace -- a free-running 32-bit cycle counter. */
+#define DEMCR      REG(0xE000EDFC)
+#define DWT_CTRL   REG(0xE0001000)
+#define DWT_CYCCNT REG(0xE0001004)
+
+#define F_CPU_HZ  80000000u
+#define PIOSC_HZ  16000000u
 #endif

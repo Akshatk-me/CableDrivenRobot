@@ -16,9 +16,9 @@
    high-impedance inputs, so nothing is driven into a half-built driver. The
    step generator skips it and TEST refuses it.
        0x1 = axis 1 only      0xF = all four
-   Axes 2-4 are off: axis 2 vibrates without turning (coil pairing), 3 and 4
-   are not yet verified. */
-#define AXIS_MASK 0x1u
+   0x9 = axes 1 and 4. Axis 2 vibrates without turning (coil pairing) and
+   axis 3 is not yet verified, so both stay off. */
+#define AXIS_MASK 0x9u
 #define AXIS_ON(i) ((AXIS_MASK >> (i)) & 1u)
 #define ISR_HZ 20000u                 /* step-generator tick; also the max step rate */
 #define CTRL_HZ 200u                  /* planner rate; ISR_HZ must divide by it exactly */

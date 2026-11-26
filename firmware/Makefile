@@ -14,6 +14,9 @@ CFLAGS    := $(CPU) -O2 -g3 -std=c11 -Wall -Wextra -Werror \
 LDFLAGS    = $(CPU) -T tm4c123gh6pm.ld -nostartfiles -Wl,--gc-sections \
              -specs=nano.specs -Wl,-Map=$(@:.elf=.map)
 
+# Headers are listed explicitly: without this, editing a #define in a header
+# leaves a stale .elf and you flash code you did not just change.
+HEADERS   := $(wildcard include/*.h)
 COMMON    := src/startup.c src/sysclk.c
 SRC_blink    := $(COMMON) src/blink.c
 SRC_steppers := $(COMMON) src/steppers.c src/cable.c src/main_steppers.c
@@ -26,7 +29,7 @@ all: $(TARGETS)
 
 define build_rule
 $(1): build/$(1).bin
-build/$(1).elf: $$(SRC_$(1)) tm4c123gh6pm.ld | build
+build/$(1).elf: $$(SRC_$(1)) $$(HEADERS) tm4c123gh6pm.ld | build
 	$$(CC) $$(CFLAGS) $$(SRC_$(1)) -o $$@ $$(LDFLAGS) -lm
 	@$$(SIZE) $$@
 build/$(1).bin: build/$(1).elf
