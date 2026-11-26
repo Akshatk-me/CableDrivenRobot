@@ -1,0 +1,79 @@
+% Shared look for the CDPR slides. Deliberately plain: white ground, one blue,
+% one teal accent, no theme package to install.
+\usetheme{default}
+\usecolortheme{default}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{itemize items}[circle]
+\setbeamertemplate{caption}{\insertcaption}
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tikz}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usetikzlibrary{arrows.meta, positioning, calc}
+
+\definecolor{ink}{HTML}{1F3A5F}      % headings
+\definecolor{steel}{HTML}{3A6EA5}    % primary
+\definecolor{teal}{HTML}{2A9D8F}     % accent / good news
+\definecolor{slate}{HTML}{4A5568}    % body
+\definecolor{clay}{HTML}{B5533C}     % warnings only, used sparingly
+\definecolor{mist}{HTML}{F2F5F8}     % panel fill
+\definecolor{line}{HTML}{C7D2DD}
+
+\setbeamercolor{structure}{fg=ink}
+\setbeamercolor{frametitle}{fg=ink}
+\setbeamercolor{normal text}{fg=slate}
+\setbeamercolor{alerted text}{fg=clay}
+\setbeamerfont{frametitle}{size=\large, series=\bfseries}
+\setbeamerfont{framesubtitle}{size=\small}
+\setbeamercolor{framesubtitle}{fg=steel}
+
+\hypersetup{colorlinks=true, urlcolor=steel, linkcolor=ink}
+
+% Rule under every frame title
+\makeatletter
+\setbeamertemplate{frametitle}{%
+  \vspace{0.6em}\usebeamerfont{frametitle}\usebeamercolor[fg]{frametitle}%
+  \insertframetitle\par
+  \ifx\insertframesubtitle\@empty\else
+    {\usebeamerfont{framesubtitle}\usebeamercolor[fg]{framesubtitle}\insertframesubtitle\par}%
+  \fi
+  \vspace{-0.3em}{\color{line}\rule{\textwidth}{0.6pt}}\par\vspace{0.2em}}
+\makeatother
+
+% Slide number, bottom right
+\setbeamertemplate{footline}{%
+  \hfill{\color{line}\scriptsize\insertframenumber\,/\,\inserttotalframenumber}%
+  \hspace{1.2em}\vspace{0.6em}}
+
+% ---------------------------------------------------------------------------
+% \photo{height}{what to shoot}  -- a dashed placeholder. Replace the whole
+% call with \includegraphics[width=\linewidth]{figures/photos/yourfile.jpg}
+% ---------------------------------------------------------------------------
+\newcommand{\photo}[2]{%
+  \begin{tikzpicture}
+    \draw[dashed, line width=0.9pt, color=line, fill=mist]
+      (0,0) rectangle (0.97\linewidth, #1);
+    \node[text width=0.84\linewidth, align=center, font=\small, color=steel]
+      at (0.485\linewidth, 0.5*#1) {\textbf{PHOTO} \\[0.2em] #2};
+  \end{tikzpicture}}
+
+% \vid{what the video shows} -- same idea for a video still / QR
+\newcommand{\vid}[2]{%
+  \begin{tikzpicture}
+    \draw[dashed, line width=0.9pt, color=line, fill=mist]
+      (0,0) rectangle (0.97\linewidth, #1);
+    \node[text width=0.84\linewidth, align=center, font=\small, color=teal]
+      at (0.485\linewidth, 0.5*#1) {\textbf{VIDEO} \\[0.2em] #2};
+  \end{tikzpicture}}
+
+% Rupee: no reliable glyph in the T1 text fonts, so spell it.
+\newcommand{\rupee}{Rs.\,}
+
+% key-number callout
+\newcommand{\kpi}[2]{{\color{ink}\textbf{#1}}\ {\footnotesize\color{slate}#2}}
+\newcommand{\yes}{{\color{teal}$\bullet$}}
+\newcommand{\no}{{\color{clay}$\bullet$}}

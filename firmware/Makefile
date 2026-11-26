@@ -2,7 +2,7 @@
 #   nix develop .#firmware
 #   make blink && make flash-blink
 #   make steppers && make flash-steppers
-TARGETS   := blink steppers control
+TARGETS   := blink steppers control onemotor pintest calib
 CROSS     := arm-none-eabi-
 CC        := $(CROSS)gcc
 OBJCOPY   := $(CROSS)objcopy
@@ -18,6 +18,9 @@ COMMON    := src/startup.c src/sysclk.c
 SRC_blink    := $(COMMON) src/blink.c
 SRC_steppers := $(COMMON) src/steppers.c src/cable.c src/main_steppers.c
 SRC_control  := $(COMMON) src/steppers.c src/cable.c src/geom.c src/planner.c src/uart.c src/main_control.c
+SRC_onemotor := $(COMMON) src/onemotor.c
+SRC_pintest  := $(COMMON) src/pintest.c
+SRC_calib    := $(COMMON) src/calib.c
 
 all: $(TARGETS)
 

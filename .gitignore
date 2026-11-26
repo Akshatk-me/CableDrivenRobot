@@ -21,3 +21,16 @@ hardware/CAD/gripper_stl/
 
 # direnv
 .direnv/
+
+# LaTeX build artefacts
+docs/presentation/*.aux
+docs/presentation/*.log
+docs/presentation/*.nav
+docs/presentation/*.out
+docs/presentation/*.snm
+docs/presentation/*.toc
+docs/presentation/*.fls
+docs/presentation/*.fdb_latexmk
+docs/presentation/*.synctex.gz
+# Generated CAD renders -- rebuild with `just slides`
+docs/presentation/figures/cad/
