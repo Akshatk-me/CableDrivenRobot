@@ -10,6 +10,8 @@
      axis 3   DIR PE5   STEP PB4
      axis 4   DIR PA6   STEP PA7
      ~ENABLE  PE1, shared by all four (top-left block)
+     3V3 OUT  PD0, driven permanently high as the logic-high source for every
+              driver's RST+SLP jumper and M2 (1/16 microstepping)
 
    Note the pairs are adjacent but neighbouring terminals across a pair
    boundary belong to different axes (… PE4 | PB1 PB0 | PB5 …), so label the
@@ -19,6 +21,16 @@
    ---------------------------------------------------------------------- */
 #define EN_PORT   GPIOE
 #define EN_PIN    (1u << 1)
+
+/* PD0 held high as the logic-high rail for every driver's RST+SLP jumper and
+   M2 (1/16 microstepping).
+   CAVEATS: PD0 is bridged to PB6 by R9 on the LaunchPad, so PB6 is the same
+   net and also sits at 3.3 V -- wire nothing to PB6. PD0 is also pin IN_B of
+   breakout connector J5, which now carries a permanent logic high; leave J5
+   unused. If the real 3.3 V rail is ALSO strapped to this terminal that is
+   harmless: both ends are at the same potential, so no current flows. */
+#define AUX3V3_PORT GPIOD
+#define AUX3V3_PIN  (1u << 0)
 
 typedef struct { uint32_t port; uint8_t bit; } pin_t;
 
@@ -80,6 +92,14 @@ void steppers_init(void)
     GPIO_AMSEL(EN_PORT) &= ~EN_PIN;  GPIO_AFSEL(EN_PORT) &= ~EN_PIN;
     GPIO_DIR(EN_PORT)   |=  EN_PIN;  GPIO_DEN(EN_PORT)   |=  EN_PIN;
     steppers_enable(false);
+
+    /* PD0 as a 3.3 V source for the drivers' RST/SLP and M2 straps. Load is
+       12 CMOS inputs with ~100k internal pull-downs, about 0.4 mA all told;
+       8 mA drive gives a wide margin. It comes up high before anything else
+       is touched so the drivers are never left asleep mid-configuration. */
+    pin_out((pin_t){ AUX3V3_PORT, AUX3V3_PIN });
+    GPIO_DR8R(AUX3V3_PORT) |= AUX3V3_PIN;
+    GPIO_DATA(AUX3V3_PORT, AUX3V3_PIN) = AUX3V3_PIN;
 
     STRELOAD = (F_CPU_HZ / ISR_HZ) - 1u;
     STCURRENT = 0;

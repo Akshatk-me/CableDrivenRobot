@@ -94,7 +94,17 @@ flash target="blink":
       row=$(pick) || exit 1
       ser=${row%% *}
       echo "flashing {{ target }} to $ser (attempt $attempt)"
-      if lm4flash -s "$ser" "$bin"; then echo "done"; exit 0; fi
+      if lm4flash -s "$ser" "$bin"; then
+        # lm4flash writes flash but does NOT reset: without this the MCU keeps
+        # running the OLD image, and you test code you did not just build.
+        if openocd -f board/ek-tm4c123gxl.cfg \
+             -c "init; halt; mww 0xE000ED0C 0x05FA0004; shutdown" >/dev/null 2>&1; then
+          echo "done (flashed and reset)"
+        else
+          echo "done -- FLASHED BUT NOT RESET: press the RESET button to run it"
+        fi
+        exit 0
+      fi
       echo "retrying in 1 s -- if it keeps failing, tap RESET and run again" >&2
       sleep 1
     done
@@ -115,9 +125,10 @@ monitor baud="115200":
     echo "$dev @ {{ baud }}   (ctrl-a ctrl-x to quit)"
     picocom -b {{ baud }} "$dev"
 
-# pulse RESET over the debug probe (lm4flash cannot, openocd can)
+# restart the board. SRST is not wired through the ICDI, so this asks the
+# Cortex-M4 to reset itself by writing SYSRESETREQ into AIRCR.
 reset:
-    @openocd -f board/ek-tm4c123gxl.cfg -c "init; reset run; shutdown" 2>&1 | tail -3
+    @openocd -f board/ek-tm4c123gxl.cfg -c "init; halt; mww 0xE000ED0C 0x05FA0004; shutdown" 2>&1 | tail -2
 
 # why isn't it working
 doctor:

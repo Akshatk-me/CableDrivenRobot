@@ -26,6 +26,7 @@
 #define GPIO_DATA(p, mask) REG((p) + ((mask) << 2))
 #define GPIO_DIR(p)   REG((p) + 0x400)
 #define GPIO_AFSEL(p) REG((p) + 0x420)
+#define GPIO_DR8R(p)  REG((p) + 0x508)
 #define GPIO_PUR(p)   REG((p) + 0x510)
 #define GPIO_DEN(p)   REG((p) + 0x51C)
 #define GPIO_LOCK(p)  REG((p) + 0x520)

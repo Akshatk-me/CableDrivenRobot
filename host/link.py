@@ -73,6 +73,7 @@ class Link:
                 raise RuntimeError("more than one TIVA: pick one in the port box")
             device = ports[0][0]
         self.ser = serial.Serial(device, BAUD, timeout=0.1)
+        self.ser.reset_input_buffer()     # drop whatever the reset left in the pipe
         self.port = device
         self._stop.clear()
         self._thread = threading.Thread(target=self._reader, daemon=True)
@@ -108,6 +109,8 @@ class Link:
             while b"\n" in buf:
                 raw, buf = buf.split(b"\n", 1)
                 line = raw.decode("ascii", "replace").strip()
+                if line and not all(0x20 <= ord(ch) <= 0x7E for ch in line):
+                    continue              # reset noise, not protocol
                 if line:
                     self.rx.put(("rx", line))
 

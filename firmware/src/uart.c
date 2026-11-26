@@ -76,6 +76,10 @@ bool uart_line(char *buf, int cap)
     while (!(UART_FR & FR_RXFE)) {
         char c = (char)(UART_DR & 0xFF);
         if (c == '\r') continue;
+        /* Resetting the MCU leaves noise bytes in the host's USB pipe, which
+           otherwise glue themselves to the first real command and turn it into
+           "ERR unknown". Anything unprintable is not part of this protocol. */
+        if (c != '\n' && (c < 0x20 || c > 0x7E)) { s_len = 0; continue; }
         if (c == '\n') {
             s_buf[s_len] = 0;
             int n = s_len < cap - 1 ? s_len : cap - 1;

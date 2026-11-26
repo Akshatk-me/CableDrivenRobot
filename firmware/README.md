@@ -12,6 +12,11 @@ just monitor         # serial console
 ```
 
 If `just: command not found`, direnv has not loaded: run `direnv allow` once in the repo root.
+**`lm4flash` does not reset the target.** Without a reset the MCU keeps running the *old* image
+and you end up testing code you did not just build — `just flash` therefore follows every
+programming run with a SYSRESETREQ over the debug probe, and says so. (SRST is not wired through
+the ICDI, so `openocd ... reset run` fails; writing `0x05FA0004` to AIRCR at `0xE000ED0C` works.)
+
 `just` works from anywhere in the repo and finds the board by its USB VID:PID every time, so
 moving it to a different port, or replugging mid-session, changes nothing. `just flash` waits
 for the board to appear and retries. With two LaunchPads plugged in it asks which, and
@@ -47,7 +52,8 @@ Four DRV8825s. Pins chosen to sit on as few terminal blocks as possible on your 
 | 3  (+x,+y) | PE5 | PB4 | top-right block |
 | 4  (−x,+y) | PA6 | PA7 | top-right block |
 | all | ~ENABLE **PE1** | | top-left block |
-| all | **GND** top-left, **3.3 V** top-right | | |
+| all | **3.3 V out: PD0**, driven high by the firmware | | top-left block |
+| all | **GND** | | top-left block |
 | LED | PF1 red, PF2 blue, PF3 green — on the LaunchPad itself | | |
 
 Each axis is a two-wire run from adjacent terminals. Watch the pair boundaries: the block
@@ -74,7 +80,12 @@ Per driver, besides STEP/DIR/~EN:
 
 - **PA0/PA1** — UART0 to the debugger's virtual COM port.
 - **PC0–PC3** — JTAG. Use them and you lose the ability to flash the board.
-- **PD0/PD1 are bridged to PB6/PB7** by R9/R10 on the LaunchPad. This pinout uses none of them.
+- **PD0 is the 3.3 V rail**, driven high by `steppers_init()` at 8 mA drive. Two consequences:
+  R9 bridges PD0 to **PB6** on the LaunchPad, so PB6 is the same net and also sits at 3.3 V —
+  wire nothing to it. And PD0 is pin `IN_B` of connector **J5**, which now carries a permanent
+  logic high, so leave J5 unused. If the real 3.3 V rail is also strapped to this terminal that
+  is harmless: both ends are at the same potential, so no current flows.
+- **PD1 is bridged to PB7** by R10. Neither is used.
 - **PF0 and PD7** are NMI pins and need a GPIOLOCK/GPIOCR unlock dance before they're GPIO.
   Nothing here uses them.
 
