@@ -3,6 +3,12 @@
 #include <stdint.h>
 #include <stdbool.h>
 
+/* ENBL on every driver is strapped to PD1 (held at 0 V), so the drivers are
+   always on and PE1 is unused. Set to 0 and wire ENBL to PE1 to get software
+   enable back. On a suspended robot "always on" is the safer default: the one
+   thing you never want is the motors freeing and the platform dropping. */
+#define EN_HARDWIRED 1
+
 #define N_AXES 4
 #define ISR_HZ 20000u                 /* step-generator tick; also the max step rate */
 #define CTRL_HZ 200u                  /* planner rate; ISR_HZ must divide by it exactly */

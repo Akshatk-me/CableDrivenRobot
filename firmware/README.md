@@ -51,7 +51,7 @@ Four DRV8825s. Pins chosen to sit on as few terminal blocks as possible on your 
 | 2  (+x,−y) | PB1 | PE4 | top-right block |
 | 3  (+x,+y) | PE5 | PB4 | top-right block |
 | 4  (−x,+y) | PA6 | PA7 | top-right block |
-| all | ~ENABLE **PE1** | | top-left block |
+| all | ENBL strapped to **PD1** (0 V) — PE1 unused | | top-left block |
 | all | **3.3 V out: PD0**, driven high by the firmware | | top-left block |
 | all | **0 V ref: PD1**, driven low — logic reference only | | top-left block |
 | all | **GND** | | top-left block |
@@ -113,7 +113,7 @@ only sends intent. One ASCII line in, one line out, 115200 on the ICDI virtual C
 | `JOG dx dy dz [feed]` | relative |
 | `ACCEL a` | default 150 mm/s², ceiling 600 |
 | `TEST n steps [sps]` | bring-up: pulse one axis raw, no kinematics, no homing. Drops the controller out of position control, so re-home afterwards |
-| `EN 0\|1` | driver enable |
+| `EN 0\|1` | refused: ENBL is strapped to PD1 (see `EN_HARDWIRED`) |
 | `STOP` / `CLEAR` | e-stop and release |
 
 States: `NOHOME` → `IDLE` → `MOVING`, plus `ESTOP`. LED: blue not homed, green ready, flashing

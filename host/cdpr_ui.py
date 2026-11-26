@@ -85,9 +85,10 @@ class App(tk.Tk):
         self.btn_stop.pack(side="left", fill="x", expand=True)
         self.btn_clear = ttk.Button(bottom, text="Clear e-stop", command=self.clear)
         self.btn_clear.pack(side="left", padx=6)
-        self.var_en = tk.IntVar(value=1)
-        ttk.Checkbutton(bottom, text="drivers enabled", variable=self.var_en,
-                        command=self.toggle_enable).pack(side="left", padx=6)
+        # ENBL is strapped to PD1 on the hardware, so there is nothing to toggle.
+        # Showing a live checkbox would imply the motors can be freed from here.
+        tk.Label(bottom, text="drivers: hardwired ON (PD1)", bg=BG, fg=DIM,
+                 font=("TkDefaultFont", 9)).pack(side="left", padx=8)
 
         self.log = tk.Text(self, height=8, bg="#131417", fg=DIM, insertbackground=FG,
                            font=("TkFixedFont", 9), highlightthickness=0, wrap="none")
@@ -195,17 +196,6 @@ class App(tk.Tk):
     def clear(self) -> None:
         if self.link.open:
             self._send("CLEAR")
-
-    def toggle_enable(self) -> None:
-        on = self.var_en.get()
-        if not on and not messagebox.askokcancel(
-                "Disable drivers?",
-                "This frees the motors.\n\nOn a suspended robot the platform will "
-                "DROP under its own weight. Use STOP instead to halt a move — it "
-                "keeps the coils energised.\n\nDisable anyway?"):
-            self.var_en.set(1)
-            return
-        self._send(f"EN {int(bool(on))}")
 
     def jog(self, dx: int, dy: int, dz: int) -> None:
         if not (self.link.open and self.status.state in ("IDLE", "MOVING")):

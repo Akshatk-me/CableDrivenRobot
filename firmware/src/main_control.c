@@ -100,9 +100,15 @@ static void handle(char *line)
     if (IS("STOP"))  { steppers_estop(); planner_abort(); uart_puts("OK STOP\n"); return; }
     if (IS("CLEAR")) { steppers_clear_estop(); uart_puts("OK CLEAR\n"); return; }
     if (IS("EN")) {
+#if EN_HARDWIRED
+        /* Say so rather than silently doing nothing: someone who thinks they
+           disabled the drivers might put their hands in. */
+        uart_puts("ERR enable is strapped to PD1, drivers are always on\n");
+#else
         float v = parse_f(&a);
         steppers_enable(v > 0.5f);
         uart_printf("OK EN %d\n", v > 0.5f);
+#endif
         return;
     }
     if (IS("ACCEL")) {

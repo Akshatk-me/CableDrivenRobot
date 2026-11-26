@@ -9,7 +9,8 @@
      axis 2   DIR PB1   STEP PE4
      axis 3   DIR PE5   STEP PB4
      axis 4   DIR PA6   STEP PA7
-     ~ENABLE  PE1, shared by all four (top-left block)
+     ~ENABLE  strapped to PD1 (0 V) at the drivers, so PE1 is unused and left
+              as an input. See EN_HARDWIRED in steppers.h.
      3V3 OUT  PD0, driven permanently high as the logic-high source for every
               driver's RST+SLP jumper and M2 (1/16 microstepping)
      0V REF   PD1, driven permanently low -- a logic reference only, never a
@@ -98,10 +99,12 @@ void steppers_init(void)
     }
     for (int k = 0; k < s_nports; k++) GPIO_DATA(s_port[k], s_portmask[k]) = 0;
 
+#if !EN_HARDWIRED
     gpio_enable_port(EN_PORT);
     GPIO_AMSEL(EN_PORT) &= ~EN_PIN;  GPIO_AFSEL(EN_PORT) &= ~EN_PIN;
     GPIO_DIR(EN_PORT)   |=  EN_PIN;  GPIO_DEN(EN_PORT)   |=  EN_PIN;
     steppers_enable(false);
+#endif
 
     /* PD0 as a 3.3 V source for the drivers' RST/SLP and M2 straps. Load is
        12 CMOS inputs with ~100k internal pull-downs, about 0.4 mA all told;
@@ -124,8 +127,12 @@ void steppers_init(void)
 
 void steppers_enable(bool on)
 {
+#if EN_HARDWIRED
+    (void)on;          /* ENBL is strapped to PD1; nothing to drive */
+#else
     GPIO_DATA(EN_PORT, EN_PIN) = on ? 0 : EN_PIN;   /* ~ENABLE: low = driver on */
     if (on) delay_ms(2);                            /* let the charge pumps come up */
+#endif
 }
 
 void steppers_estop(void)
