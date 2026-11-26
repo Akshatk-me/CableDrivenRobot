@@ -338,6 +338,14 @@ class App(tk.Tk):
             b.state(["!disabled"] if live else ["disabled"])
         self.btn_clear.state(["!disabled"] if live else ["disabled"])
 
+    def _sync_axis_choices(self) -> None:
+        """Only offer axes the board will actually drive. Picking a disabled
+        one just earns an ERR, which is noise, not information."""
+        live = [i + 1 for i in range(4) if self.axis_mask >> i & 1]
+        self.bu_axis["values"] = live or [1]
+        if int(self.bu_axis.get() or 0) not in live and live:
+            self.bu_axis.set(live[0])
+
     def _show_banner(self) -> None:
         """A partly-wired machine must not look like a working one."""
         if self.axis_mask == 0xF:
@@ -345,7 +353,7 @@ class App(tk.Tk):
             return
         live = [str(i + 1) for i in range(4) if self.axis_mask >> i & 1] or ["none"]
         self.banner.config(
-            text=f"BRING-UP — only axis {', '.join(live)} is active. "
+            text=f"BRING-UP — only axis {", ".join(live)} active. "
                  f"Home/jog/Go move all four cables in the model, so the position "
                  f"readout is fiction. Use the bring-up panel.")
         self.banner.pack(fill="x", before=self.log, padx=10, pady=(0, 6))
@@ -370,6 +378,7 @@ class App(tk.Tk):
                     if len(f) >= 8:
                         self.axis_mask = int(f[7])
                         self._show_banner()
+                        self._sync_axis_choices()
             self._log(kind, line)
         if self.link.open and self.status.stamp and \
                 (self.status.state == "OFFLINE"):
