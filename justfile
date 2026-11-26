@@ -153,6 +153,10 @@ doctor:
     fi
     exit $ok
 
+# regenerate docs/wiring.md from the firmware pin tables
+pinout:
+    @cd {{ justfile_directory() }} && uv run python firmware/tools/pinout.py
+
 # bring-up: step one motor at a time, no kinematics. `just motortest 1`
 motortest axis="all" steps="3200" sps="800":
     @cd {{ justfile_directory() }} && uv run python host/motortest.py {{ axis }} {{ steps }} {{ sps }}

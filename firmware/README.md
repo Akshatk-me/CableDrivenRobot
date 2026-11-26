@@ -43,6 +43,9 @@ Plug into the **DEBUG** micro-USB (the one by the power switch), not DEVICE. Che
 
 ## Wiring
 
+Full connection list, generated from this source: [`docs/wiring.md`](../docs/wiring.md)
+(`just pinout` regenerates it).
+
 Four DRV8825s. Pins chosen to sit on as few terminal blocks as possible on your breakout.
 
 | Axis | DIR | STEP | Where |
