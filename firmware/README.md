@@ -53,6 +53,7 @@ Four DRV8825s. Pins chosen to sit on as few terminal blocks as possible on your 
 | 4  (−x,+y) | PA6 | PA7 | top-right block |
 | all | ~ENABLE **PE1** | | top-left block |
 | all | **3.3 V out: PD0**, driven high by the firmware | | top-left block |
+| all | **0 V ref: PD1**, driven low — logic reference only | | top-left block |
 | all | **GND** | | top-left block |
 | LED | PF1 red, PF2 blue, PF3 green — on the LaunchPad itself | | |
 
@@ -85,7 +86,10 @@ Per driver, besides STEP/DIR/~EN:
   wire nothing to it. And PD0 is pin `IN_B` of connector **J5**, which now carries a permanent
   logic high, so leave J5 unused. If the real 3.3 V rail is also strapped to this terminal that
   is harmless: both ends are at the same potential, so no current flows.
-- **PD1 is bridged to PB7** by R10. Neither is used.
+- **PD1 is driven low** as a 0 V logic reference beside PD0 — a DMM black-probe point, or
+  somewhere to strap a driver's M0/M1 low. **It is not a power ground.** A GPIO sinks a few mA;
+  the DRV8825's GND pin carries the motor return current and must go to the real GND terminal.
+  R10 bridges PD1 to **PB7**, so that is the same net — leave it unwired.
 - **PF0 and PD7** are NMI pins and need a GPIOLOCK/GPIOCR unlock dance before they're GPIO.
   Nothing here uses them.
 
@@ -108,6 +112,7 @@ only sends intent. One ASCII line in, one line out, 115200 on the ICDI virtual C
 | `MOVE x y z [feed]` | coordinated Cartesian move |
 | `JOG dx dy dz [feed]` | relative |
 | `ACCEL a` | default 150 mm/s², ceiling 600 |
+| `TEST n steps [sps]` | bring-up: pulse one axis raw, no kinematics, no homing. Drops the controller out of position control, so re-home afterwards |
 | `EN 0\|1` | driver enable |
 | `STOP` / `CLEAR` | e-stop and release |
 

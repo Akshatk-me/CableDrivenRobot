@@ -35,6 +35,7 @@ void planner_home(vec3 pose)
 }
 
 bool planner_homed(void)  { return s_homed; }
+void planner_unhome(void) { s_homed = false; s_moving = false; s_v = 0.0f; }
 bool planner_moving(void) { return s_moving; }
 vec3 planner_pose(void)   { return s_pose; }
 void planner_abort(void)  { s_moving = false; s_v = 0.0f; }

@@ -32,6 +32,9 @@ void steppers_estop(void);
 void steppers_clear_estop(void);
 bool steppers_stopped(void);
 
+/* Bring-up only: pulse one axis a fixed number of steps, no kinematics
+   involved. Positive = the same direction a positive cable delta would give. */
+void    steppers_test(int axis, int32_t delta_steps, float steps_per_s);
 void    steppers_seed(const int32_t steps[N_AXES]);   /* homing: adopt without moving */
 bool    steppers_busy(void);
 void    steppers_wait(void);

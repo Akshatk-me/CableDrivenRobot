@@ -12,6 +12,8 @@
      ~ENABLE  PE1, shared by all four (top-left block)
      3V3 OUT  PD0, driven permanently high as the logic-high source for every
               driver's RST+SLP jumper and M2 (1/16 microstepping)
+     0V REF   PD1, driven permanently low -- a logic reference only, never a
+              power ground (see the note by AUXGND_PORT)
 
    Note the pairs are adjacent but neighbouring terminals across a pair
    boundary belong to different axes (… PE4 | PB1 PB0 | PB5 …), so label the
@@ -31,6 +33,14 @@
    harmless: both ends are at the same potential, so no current flows. */
 #define AUX3V3_PORT GPIOD
 #define AUX3V3_PIN  (1u << 0)
+
+/* PD1 held low as a logic-level 0 V reference next to the 3.3 V on PD0: a
+   DMM black-probe point, or somewhere to strap a driver's M0/M1 low.
+   NOT A POWER GROUND. A GPIO sinks a few mA; the DRV8825's GND pin carries
+   the motor return current and must go to the real GND terminal. PD1 is
+   bridged to PB7 by R10, so PB7 is this same net -- leave it unwired. */
+#define AUXGND_PORT GPIOD
+#define AUXGND_PIN  (1u << 1)
 
 typedef struct { uint32_t port; uint8_t bit; } pin_t;
 
@@ -101,6 +111,10 @@ void steppers_init(void)
     GPIO_DR8R(AUX3V3_PORT) |= AUX3V3_PIN;
     GPIO_DATA(AUX3V3_PORT, AUX3V3_PIN) = AUX3V3_PIN;
 
+    pin_out((pin_t){ AUXGND_PORT, AUXGND_PIN });
+    GPIO_DR8R(AUXGND_PORT) |= AUXGND_PIN;
+    GPIO_DATA(AUXGND_PORT, AUXGND_PIN) = 0;
+
     STRELOAD = (F_CPU_HZ / ISR_HZ) - 1u;
     STCURRENT = 0;
     SHPR3 = (SHPR3 & 0x00FFFFFF) | (1u << 29);   /* SysTick priority 1 */
@@ -126,6 +140,20 @@ void steppers_estop(void)
 
 void steppers_clear_estop(void) { g_estop = false; }
 bool steppers_stopped(void) { return g_estop; }
+
+void steppers_test(int axis, int32_t delta, float sps)
+{
+    int32_t tgt[N_AXES];
+    if (axis < 0 || axis >= N_AXES || delta == 0) return;
+    for (int i = 0; i < N_AXES; i++) tgt[i] = g_pos[i];
+    tgt[axis] = g_pos[axis] + delta;
+    if (sps < 1.0f) sps = 800.0f;
+    if (sps > (float)ISR_HZ) sps = (float)ISR_HZ;
+    uint32_t mag = (uint32_t)(delta < 0 ? -delta : delta);
+    uint32_t ticks = (uint32_t)((float)mag / sps * (float)ISR_HZ);
+    steppers_stream(tgt, ticks ? ticks : 1u);
+    delay_ms(1);
+}
 
 void steppers_seed(const int32_t steps[N_AXES])
 {

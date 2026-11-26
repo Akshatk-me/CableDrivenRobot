@@ -14,6 +14,7 @@ typedef struct { float x, y, z; } vec3;
 
 void  planner_home(vec3 pose);                 /* declare where we are; seeds cable lengths */
 bool  planner_homed(void);
+void  planner_unhome(void);   /* bring-up: hand the axes back to raw stepping */
 bool  planner_move_to(vec3 target, float feed);
 void  planner_tick(void);                      /* call once per control period */
 void  planner_abort(void);

@@ -153,6 +153,10 @@ doctor:
     fi
     exit $ok
 
+# bring-up: step one motor at a time, no kinematics. `just motortest 1`
+motortest axis="all" steps="3200" sps="800":
+    @cd {{ justfile_directory() }} && uv run python host/motortest.py {{ axis }} {{ steps }} {{ sps }}
+
 # control panel: the UI that drives the robot
 ui:
     @cd {{ justfile_directory() }} && uv run python host/cdpr_ui.py

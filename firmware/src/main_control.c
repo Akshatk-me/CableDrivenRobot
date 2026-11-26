@@ -11,6 +11,7 @@
      MOVE <x> <y> <z> [feed]
      JOG  <dx> <dy> <dz> [feed]
      ACCEL <mm/s2>
+     TEST <axis 1-4> <steps> [steps/s]   raw stepping, no kinematics, no homing
      EN <0|1>          driver enable
      STOP / CLEAR      e-stop and release
 
@@ -107,6 +108,20 @@ static void handle(char *line)
     if (IS("ACCEL")) {
         planner_set_accel(parse_f(&a));
         uart_printf("OK ACCEL %f\n", (double)planner_accel());
+        return;
+    }
+    if (IS("TEST")) {
+        if (steppers_stopped()) { uart_puts("ERR estop active\n"); return; }
+        int axis = (int)parse_f(&a);
+        int steps = (int)parse_f(&a);
+        float sps = have_arg(a) ? parse_f(&a) : 800.0f;
+        if (axis < 1 || axis > N_AXES || steps == 0) { uart_puts("ERR TEST <1-4> <steps> [sps]\n"); return; }
+        /* Hand the axes back to raw stepping: otherwise the planner would
+           overwrite the target on its very next tick. Re-home afterwards. */
+        planner_unhome();
+        steppers_test(axis - 1, steps, sps);
+        uart_printf("OK TEST axis %d %d steps at %f /s, %f s\n", axis, steps,
+                    (double)sps, (double)((steps < 0 ? -steps : steps) / sps));
         return;
     }
     if (IS("HOME")) {
