@@ -1,10 +1,10 @@
 [project]
 name = "mechatronicsystemdesign"
 version = "0.1.0"
-description = "Add your description here"
+description = "Cable-driven parallel robot for pick-and-place: simulation, CAD, firmware and host UI"
 readme = "README.md"
 authors = [
-    { name = "Akshat", email = "kushwahakshat32@gmail.com" }
+    { name = "Akshat" }
 ]
 requires-python = ">=3.14"
 dependencies = [

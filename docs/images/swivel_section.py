@@ -1,9 +1,10 @@
 """Cross-section through the swivel axis. Numbers come from the CAD, not from memory."""
-import sys, matplotlib
+import os, sys, matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.patches import Rectangle, Circle, Polygon
-sys.path.insert(0, "/home/akshatk/Acads/Mechtype/MechatronicSystemDesign/hardware/CAD/cdpr_frame_v2")
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "..", "hardware", "CAD", "cdpr_frame_v2"))
 import cdpr_swivel_pulley as P, frame_v2 as F
 
 HT, SINK, PT = F.HOUS_T, F.SEAT_SINK, F.PLATE_T
@@ -84,6 +85,6 @@ ax.set_xlim(-64, 62); ax.set_ylim(zc-32, HT+PT+10); ax.set_aspect("equal")
 ax.set_xlabel("mm from the swivel axis"); ax.set_ylabel("mm (housing underside = 0)")
 ax.set_title("Swivel head, section through the axis — load path and clearances", fontweight="bold")
 ax.grid(alpha=0.15); fig.tight_layout()
-fig.savefig("/home/akshatk/Acads/Mechtype/MechatronicSystemDesign/docs/images/swivel-stack-section.png", dpi=170)
+fig.savefig(os.path.join(HERE, "swivel-stack-section.png"), dpi=170)
 print("bearing faces z", bbot, btop, "| yoke top", ytop, "| nut", round(nut_b,2), round(nut_t,2))
 print("M8x20 from the head bottom at", btop, "-> tip at", btop-20, "; nut far face at", round(nut_b,2))

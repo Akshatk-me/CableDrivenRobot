@@ -35,3 +35,9 @@ docs/presentation/*.synctex.gz
 # Generated CAD renders -- rebuild with `just slides`
 docs/presentation/figures/cad/
 docs/presentation/figures/diagrams/
+
+# Raw phone video and stills: large, and may show screens or people.
+# The slides only need the poster frame; the README uses docs/images/readme/demo.gif.
+*.mp4
+docs/presentation/figures/video/*
+!docs/presentation/figures/video/f26.jpg

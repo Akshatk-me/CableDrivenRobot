@@ -1,6 +1,6 @@
 \documentclass[aspectratio=169, 11pt]{beamer}
 \input{preamble}
-\graphicspath{{figures/}{figures/cad/}{figures/photos/}{figures/diagrams/}{../images/}{../../sim/results/}}
+\graphicspath{{figures/}{figures/cad/}{figures/video/}{figures/photos/}{figures/diagrams/}{../images/}{../../sim/results/}}
 
 % EDIT if the department or instructor's name differs.
 \newcommand{\dept}{Department of Mechanical Engineering}
@@ -26,139 +26,193 @@
 % ===========================================================================
 \section{The machine}
 
-\begin{frame}{The machine, as designed}
+\begin{frame}{The robot running}
   \begin{columns}[T]
-    \begin{column}{0.60\textwidth}
-      \includegraphics[width=\linewidth]{cad-assembly.png}
+    \begin{column}{0.30\textwidth}
+      \centering
+      \movie[poster, showcontrols, externalviewer]%
+        {\includegraphics[height=5.2cm]{f26.jpg}}{demo.mp4}
+      \figcap{Click to play}
     \end{column}
-    \begin{column}{0.36\textwidth}\small
-      \vspace{0.6em}
-      \begin{tabular}{@{}r@{\;}l@{}}
-        \textbf{top} & plate carrying the four\\
-                     & corner pulleys\\[0.4em]
-        \textbf{legs}& 2020 aluminium, 500\,mm\\
-                     & square, 500\,mm tall\\[0.4em]
-        \textbf{floor}& four motors, each with\\
-                     & a grooved spool\\[0.4em]
-        \textbf{centre}& controller and the\\
-                     & four stepper drivers\\
-      \end{tabular}
+    \begin{column}{0.66\textwidth}\small
+      \vspace{1.4em}
+      Four cables, four motors bolted to the frame, and a platform that moves
+      wherever the four lengths tell it to.
       \vspace{0.9em}
 
-      {\color{ink}Everything that is heavy stays
-       on the ground.}
+      Everything in the rest of this talk is about one awkward fact: a cable
+      can pull but it cannot push, so all four have to stay tight at every
+      instant.
+      \vspace{1.2em}
+
+      {\footnotesize Video:
+       \href{https://drive.google.com/file/d/18WHtXR5OhGb5j6frhDRZSC1KByAF5QI7/view?usp=sharing}%
+       {Google Drive}, or \href{run:demo.mp4}{\texttt{demo.mp4}} beside this PDF.}
     \end{column}
   \end{columns}
 \end{frame}
 
 % ---------------------------------------------------------------------------
-\begin{frame}{The job it has to do}
-  \centering\small
-  \vspace{0.4em}
-  Pick up a small object and put it down somewhere else, on its own, repeatedly.
-  \vspace{1.0em}
-
+\begin{frame}{What this presentation covers}
   \begin{columns}[T]
-    \begin{column}{0.03\textwidth}\end{column}
-    \begin{column}{0.44\textwidth}\small
-      \begin{tabular}{@{}ll@{}}
-        \toprule
-        Area covered   & 300 $\times$ 300\,mm\\
-        Object         & fits in a 50\,mm cube\\
-        Weight         & 100\,g\\
-        Accuracy       & within 5\,mm\\
-        One cycle      & under 15\,s\\
-        Reliability    & 9 tries out of 10\\
-        \bottomrule
-      \end{tabular}
-      \vspace{0.7em}
-
-      Budget for parts: Rs.\,5{,}000.
+    \begin{column}{0.48\textwidth}
+      \vspace{0.6em}\centering\includegraphics[height=4.0cm]{cad-assembly.png}
+      \figcap{The system as designed}
     \end{column}
-    \begin{column}{0.44\textwidth}\small
-      \begin{tabular}{@{}ll@{}}
-        \toprule
-        \multicolumn{2}{@{}l}{\textbf{Fixed by the course}}\\
-        \midrule
-        Controller & TIVA TM4C123\\
-        Motors     & NEMA 17 from the lab\\
-        Budget     & Rs.\,5{,}000, with bills\\
-        \bottomrule
-      \end{tabular}
-      \vspace{0.9em}
+    \begin{column}{0.48\textwidth}\scriptsize
+      \begin{enumerate}\scriptsize
+        \item Motivation
+        \item Objectives
+        \item Method: how the robot is controlled
+        \item Fabrication: what we designed and made
+        \item Electronics and microcontroller
+        \item Sensors and actuators, with datasheets
+        \item Results from simulation
+        \item Final demonstration
+        \item Experimental results
+        \item Objectives not met, and why
+        \item Conclusions
+        \item Take-home learnings
+      \end{enumerate}
+      \vspace{0.5em}
 
-      {\color{slate}The brief asked for 350 $\times$ 350\,mm. The frame we
-       could build gives 300 $\times$ 300.
-       \vspace{0.4em}
-
-       Out of scope: controlling which way the platform faces, vision,
-       odd-shaped objects.}
+      {\color{slate}\scriptsize Demonstration video on slides 2 and 24;
+       equations and costing in the appendix.}
     \end{column}
   \end{columns}
 \end{frame}
 
-% ---------------------------------------------------------------------------
-\begin{frame}{Why cables and not an arm}
-  \centering\small
-  \vspace{0.5em}
+% ===========================================================================
+\section{Motivation}
+
+\begin{frame}{1. Motivation}
+  \footnotesize
+  The task is ordinary: move a small object from one known place on a table to
+  another, automatically. The usual answers are a robot arm or a gantry, and
+  both work. Both also put a great deal of metal in motion to carry a hundred
+  grams, and both cost far more than the five thousand rupees we had. That
+  budget rules out linear rails and ballscrews for a 300\,mm stroke in two
+  axes, and it is what pushed us towards cables.
+  \vspace{0.6em}
+
+  \centering
   \begin{tabular}{@{}lll@{}}
     \toprule
       & \textbf{Robot arm or gantry} & \textbf{Cable robot}\\
     \midrule
-    What moves        & links, joints, motors  & a small plate, about 280\,g\\
-    Where the motors are & some ride along     & all four bolted down\\
-    Bigger workspace  & longer, heavier links  & longer cable\\
-    Cost              & high                   & low\\
-    The catch         & inertia                & a cable can only pull\\
+    What actually moves   & links, joints and motors & a small plate, about 280\,g\\
+    Where the motors sit  & some of them ride along  & all four bolted to the frame\\
+    Cost of more reach    & longer, heavier links    & a longer piece of cable\\
+    The catch             & inertia and cost         & a cable can only pull\\
     \bottomrule
   \end{tabular}
-  \vspace{1.0em}
+  \vspace{0.7em}
 
-  {\color{ink}That last line is the whole problem. All four cables must stay
-   tight, all of the time.}
+  {\footnotesize That last row is the whole engineering problem, and most of
+   this talk follows from it. Because a cable cannot push, all four have to
+   stay in tension at every instant, or the platform is simply not controlled
+   any more.}
 \end{frame}
+
+% ===========================================================================
+\section{Objectives}
+
+\begin{frame}{2. Objectives}
+  \centering\scriptsize
+  \begin{tabular}{@{}llll@{}}
+    \toprule
+    \textbf{ID} & \textbf{Requirement} & \textbf{Target} & \textbf{Achieved}\\
+    \midrule
+    R-01 & Work area on the table surface     & 350 $\times$ 350\,mm & 300 $\times$ 300\,mm built\\
+    R-02 & Lift clear of the surface          & $\geq$ 100\,mm       & \rule{1.6cm}{0.4pt}\\
+    R-03 & Payload                            & 100\,g               & \rule{1.6cm}{0.4pt}\\
+    R-04 & Objects, rigid, within a cube      & 50\,mm cube          & \rule{1.6cm}{0.4pt}\\
+    R-05 & Placement accuracy at the object   & $\pm$5\,mm           & \rule{1.6cm}{0.4pt}\\
+    R-06 & Cycle time for a 300\,mm move      & $\leq$ 15\,s         & \rule{1.6cm}{0.4pt}\\
+    R-07 & Reliability of automatic cycles    & 9 of 10              & \rule{1.6cm}{0.4pt}\\
+    R-08 & E-stop removes motor power         & pass                 & \rule{1.6cm}{0.4pt}\\
+    \bottomrule
+  \end{tabular}
+  \vspace{0.8em}
+
+  \begin{columns}[T]\footnotesize
+    \begin{column}{0.47\textwidth}
+      \textbf{Fixed by the course.} The controller had to be the TIVA
+      TM4C123, the motors are the lab's NEMA 17s, and everything bought had to
+      fit inside Rs.\,5{,}000 with GST bills.
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \textbf{Deliberately out of scope.} Controlling which way the platform
+      faces, vision, and oddly shaped objects. The first of those turns out to
+      matter more than we expected, and is discussed later.
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ===========================================================================
+\section{Method}
+
+
 
 % ===========================================================================
 \section{How it is controlled}
 
-\begin{frame}{How it moves}
+\begin{frame}{3. Method: how it moves}
   \vspace{0.8em}
   \noindent\makebox[\linewidth][c]{\includegraphics[width=0.97\textwidth]{how_it_moves.png}}
 \end{frame}
 
 % ---------------------------------------------------------------------------
-\begin{frame}{The control chain}
-  \centering
-  \vspace{0.6em}
-  \begin{tikzpicture}[
-      box/.style={draw=line, fill=mist, rounded corners=2pt, text width=1.78cm,
-                  align=center, font=\scriptsize, minimum height=1.05cm,
-                  inner xsep=2pt},
-      lbl/.style={font=\tiny\itshape, color=steel, inner sep=1.5pt},
-      ar/.style={-{Latex[length=1.8mm]}, draw=steel, thick}]
-    \node[box] (task)  {\textbf{Where to go}\\ pick, place};
-    \node[box, right=0.62cm of task] (plan) {\textbf{How fast}\\ speed profile};
-    \node[box, right=0.62cm of plan] (ik)   {\textbf{How long}\\ four cable lengths};
-    \node[box, right=0.62cm of ik]   (drv)  {\textbf{How many}\\ motor steps};
-    \node[box, right=0.62cm of drv]  (plant){\textbf{It moves}};
-    \draw[ar] (task) -- (plan);
-    \draw[ar] (plan) -- node[lbl, above]{$p(t)$} (ik);
-    \draw[ar] (ik)   -- node[lbl, above]{$L_i(t)$} (drv);
-    \draw[ar] (drv)  -- (plant);
-    \draw[line, dashed] ([xshift=-0.32cm,yshift=0.5cm]plan.north west)
-      rectangle ([xshift=0.32cm,yshift=-0.5cm]drv.south east);
-    \node[lbl, align=center, above=0.5cm of $(plan.north)!0.5!(drv.north)$]
-      {\color{ink}all of this runs on the microcontroller,\\
-       and is the same code the simulation uses};
-  \end{tikzpicture}
-  \vspace{1.0em}
+\begin{frame}{3. Method: how a cable robot is controlled}
+  \footnotesize
+  A cable robot is lopsided in a useful way. Going from four cable lengths to a
+  platform position needs an iterative solve with no closed form, but going the
+  other way is a few lines of trigonometry. So the controller only ever runs
+  the easy direction, and everything downstream is built around that choice.
+  \vspace{0.5em}
 
-  {\small Nothing measures where the platform actually is. The controller
-   counts steps and trusts them.}
+  \centering
+  \begin{tikzpicture}[font=\scriptsize, scale=0.95, transform shape,
+      box/.style={draw=line, fill=mist, rounded corners=2pt, text width=2.05cm,
+                  align=center, minimum height=0.95cm, inner xsep=2pt},
+      ar/.style={-{Latex[length=1.8mm]}, draw=steel, thick},
+      lbl/.style={font=\tiny, color=slate, align=center, inner sep=1.5pt}]
+    \node[box] (t)  {\textbf{target}\\[1pt]$p^{*}$};
+    \node[box, right=0.55cm of t] (tr) {\textbf{trajectory}\\[1pt]$p(t),\dot p(t)$};
+    \node[box, right=0.55cm of tr] (ik) {\textbf{inverse}\\\textbf{kinematics}\\[1pt]$L_i(p)$};
+    \node[box, right=0.55cm of ik] (st) {\textbf{steps}\\[1pt]$n_i(L_i)$};
+    \node[box, right=0.55cm of st] (pl) {\textbf{motors,}\\\textbf{cables}};
+    \foreach \a/\b in {t/tr, tr/ik, ik/st, st/pl}{\draw[ar] (\a) -- (\b);}
+    \node[lbl, below=0.3cm of tr] {$v_{\max}, a_{\max}$};
+    \node[lbl, below=0.3cm of ik] {wheel geometry};
+    \node[lbl, below=0.3cm of st] {spool radius};
+  \end{tikzpicture}
+
+  \vspace{0.6em}
+  \begin{columns}[T]
+    \begin{column}{0.31\textwidth}\scriptsize
+      \textbf{Where each cable must be}
+      \[ L_i = r(\pi-\theta_i) + \ell_i \]
+      Arc on the wheel plus the straight run. Closed form, so it costs the
+      microcontroller almost nothing.
+    \end{column}
+    \begin{column}{0.33\textwidth}\scriptsize
+      \textbf{How fast it must reel}
+      \[ \dot L_i = -\,u_i^{\!\top}\,\dot p \]
+      $u_i$ is the unit vector along cable $i$. This is what turns 0.2\,m/s of
+      platform speed into 9.5\,kHz of step pulses.
+    \end{column}
+    \begin{column}{0.33\textwidth}\scriptsize
+      \textbf{Whether it can pull at all}
+      \[ U T = m(a + g\hat z), \;\; T_i \ge T_{\min} \]
+      Three equations, four cables. The spare freedom is what keeps every cable
+      taut.
+    \end{column}
+  \end{columns}
 \end{frame}
 
 % ---------------------------------------------------------------------------
-\begin{frame}{Step 1: plan the motion}
+\begin{frame}{3. Method: planning the motion}
   \begin{columns}[T]
     \begin{column}{0.52\textwidth}
       \centering\includegraphics[height=5.0cm]{profile.png}
@@ -179,7 +233,7 @@
 \end{frame}
 
 % ---------------------------------------------------------------------------
-\begin{frame}{Step 2: work out the cable lengths}
+\begin{frame}{3. Method: working out the cable lengths}
   \begin{columns}[T]
     \begin{column}{0.47\textwidth}
       \centering\includegraphics[height=5.3cm]{ik.png}
@@ -201,7 +255,7 @@
 \end{frame}
 
 % ---------------------------------------------------------------------------
-\begin{frame}{Step 3: turn lengths into steps}
+\begin{frame}{3. Method: turning lengths into motor steps}
   \begin{columns}[T]
     \begin{column}{0.48\textwidth}
       \centering\includegraphics[width=\linewidth]{drum_and_mount.png}
@@ -231,7 +285,7 @@
 \end{frame}
 
 % ---------------------------------------------------------------------------
-\begin{frame}{Why there is no feedback}
+\begin{frame}{3. Method: why the loop is open}
   \begin{columns}[T]
     \begin{column}{0.56\textwidth}\small
       \vspace{0.5em}
@@ -253,6 +307,10 @@
       \vspace{0.9em}
 
       {\color{clay}The risk: if a motor ever does slip, nothing notices.}
+      \vspace{0.6em}
+
+      {\color{ink}And nothing measures the platform's \emph{tilt} either,
+       which turned out to matter more. See the next section.}
     \end{column}
     \begin{column}{0.38\textwidth}
       \vspace{1.2em}
@@ -266,38 +324,60 @@
 % ===========================================================================
 \section{What we built}
 
-\begin{frame}{The pulley head, which we designed and printed}
+\begin{frame}{4. Fabrication: the pulley head}
   \begin{columns}[T]
     \begin{column}{0.34\textwidth}
-      \centering\includegraphics[height=3.5cm]{pulley_head_assembly.png}
+      \centering\includegraphics[height=3.0cm]{pulley_head_assembly.png}
       \figcap{One head, assembled}
     \end{column}
     \begin{column}{0.62\textwidth}
-      \centering\includegraphics[width=\linewidth]{cad-assembly-pulleys.png}
+      \centering\includegraphics[height=3.0cm]{cad-assembly-pulleys.png}
       \figcap{All four, on the underside of the top plate}
     \end{column}
   \end{columns}
   \vspace{0.6em}
   \small
-  The cable arrives from anywhere in the work area, so the wheel steers. Three
-  things we got wrong first time:
-  \begin{itemize}\small
-    \item Sealed bearings dragged too much to let it steer. We now remove the
-          seals.
-    \item A loose cable climbed off the wheel. Two pins across the groove fixed it.
-    \item Printed holes come out undersize, so we print a test gauge first.
-  \end{itemize}
+  The cable can arrive from anywhere in the work area, so the wheel has to
+  steer to meet it. That sounds simple and was not.
+  \vspace{0.4em}
+
+  The first version would not turn at all. The bearings we had were the sealed
+  kind, and at the half-newton tensions this robot actually runs, the drag of
+  the rubber seal was enough to hold the yoke still. We now pop the seals out
+  of every bearing before it goes in. The second version turned but threw the
+  cable: whenever a cable went slack it climbed over the flange and jammed
+  against the arm, so there are now two pins across the mouth of the groove to
+  stop it escaping.
 \end{frame}
 
 % ---------------------------------------------------------------------------
-\begin{frame}{The machine, as built}
-  \vspace{0.3em}
-  \bigfig[0.72]{rig-01.jpg}{Everything heavy stays on the ground. The four
-    motors and the electronics sit on the base plate.}
+\begin{frame}{4. Fabrication: the machine as built}
+  \begin{columns}[T]
+    \begin{column}{0.54\textwidth}
+      \centering\includegraphics[height=5.1cm, trim=330 0 620 60, clip]{rig-01.jpg}
+    \end{column}
+    \begin{column}{0.40\textwidth}\footnotesize
+      \vspace{0.5em}
+      \begin{tabular}{@{}r@{\;}l@{}}
+        \textbf{top} & plate carrying the four\\
+                     & corner pulleys\\[0.3em]
+        \textbf{legs}& 2020 aluminium, 500\,mm\\
+                     & square, 500\,mm tall\\[0.3em]
+        \textbf{floor}& four motors, each with\\
+                     & a grooved spool\\[0.3em]
+        \textbf{centre}& controller and the\\
+                     & four stepper drivers\\
+      \end{tabular}
+      \vspace{0.7em}
+
+      {\color{ink}Everything heavy stays on the ground. The only things that
+       move are the platform, the magnet and the object.}
+    \end{column}
+  \end{columns}
 \end{frame}
 
 % ---------------------------------------------------------------------------
-\begin{frame}{The spool}
+\begin{frame}{4. Fabrication: the grooved spool}
   \begin{columns}[T]
     \begin{column}{0.52\textwidth}
       \includegraphics[width=\linewidth]{drum_and_mount.png}
@@ -319,7 +399,7 @@
 \end{frame}
 
 % ---------------------------------------------------------------------------
-\begin{frame}{Picking the object up}
+\begin{frame}{4. Fabrication: the end effector}
   \begin{columns}[T]
     \begin{column}{0.46\textwidth}\small
       \vspace{0.4em}
@@ -351,7 +431,7 @@
 \end{frame}
 
 % ---------------------------------------------------------------------------
-\begin{frame}{The electronics}
+\begin{frame}{5. Electronics and wiring}
   \begin{columns}[T]
     \begin{column}{0.44\textwidth}
       \centering\includegraphics[height=5.4cm]{rig-03.jpg}
@@ -369,21 +449,21 @@
       \end{tabular}
       \vspace{0.9em}
 
-      Three things that cost us an afternoon each:
-      \begin{itemize}\small
-        \item A driver with two pins left floating does nothing, silently.
-        \item Each driver needs its own capacitor, not a shared one.
-        \item Get the motor coil pairs wrong and it buzzes instead of turning.
-      \end{itemize}
+      Two of these cost us an afternoon each. A DRV8825 with its RST and SLP
+      pins left floating does absolutely nothing, with no error and no heat to
+      hint at it, so the board looks dead when it is merely asleep. And the
+      coil pairs have to be identified with a meter before wiring: cross them
+      and the motor locks up and buzzes rather than turning, which looks
+      exactly like a firmware bug.
     \end{column}
   \end{columns}
 \end{frame}
 
 % ---------------------------------------------------------------------------
-\begin{frame}{How it is wired}
+\begin{frame}{5. Electronics: the circuit}
   \centering
   \vspace{0.2em}
-  \begin{tikzpicture}[font=\scriptsize, line cap=round, scale=0.90,
+  \begin{tikzpicture}[font=\scriptsize, line cap=round, scale=0.86,
       transform shape,
       blk/.style={draw=slate, fill=mist, rounded corners=1.5pt, align=center,
                   inner sep=3pt},
@@ -443,7 +523,7 @@
 \end{frame}
 
 % ---------------------------------------------------------------------------
-\begin{frame}{The terminal map}
+\begin{frame}{5. Electronics: the terminal map}
   \begin{columns}[T]
     \begin{column}{0.56\textwidth}\scriptsize
       \textbf{As it is on the bench}
@@ -501,7 +581,7 @@
 \end{frame}
 
 % ---------------------------------------------------------------------------
-\begin{frame}{The controller}
+\begin{frame}{5. Microcontroller: TM4C123GH6PM}
   \begin{columns}[T]
     \begin{column}{0.50\textwidth}\small
       \vspace{0.4em}
@@ -546,7 +626,7 @@
 \end{frame}
 
 % ---------------------------------------------------------------------------
-\begin{frame}{Specifications and datasheets}
+\begin{frame}{6. Sensors, actuators and datasheets}
   \scriptsize
   \begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.3cm}>{\raggedright\arraybackslash}p{7.2cm}>{\raggedright\arraybackslash}p{3.6cm}@{}}
     \toprule
@@ -586,68 +666,148 @@
 % ===========================================================================
 \section{What the simulation told us}
 
-\begin{frame}{Can it even hold the platform there?}
+\begin{frame}{7. Results: what the simulation was for}
+  \footnotesize
+  Before any of this was built we wanted to know two things: whether the
+  platform could be held anywhere we wanted it, and whether the motors were
+  anywhere near strong enough. Both answers were surprises.
+  \vspace{0.4em}
+
   \centering
-  \includegraphics[height=4.0cm]{01_slack_margin.png}\hfill
-  \includegraphics[height=4.0cm]{02_mass_needed.png}
-  \takeaway{The limit is the loosest cable, not motor power. Lower the pulleys
-            and the whole area works.}
-  \vspace{-0.2em}
-  {\centering\footnotesize\color{slate}Run for the original 350\,mm target, so
-   the 300\,mm area we built sits comfortably inside these results.\par}
+  \includegraphics[height=3.4cm]{01_slack_margin.png}\hfill
+  \includegraphics[height=3.4cm]{03b_accel_sweep.png}
+  \vspace{0.4em}
+
+  \begin{columns}[T]
+    \begin{column}{0.47\textwidth}\scriptsize
+      \textbf{The limit is the loosest cable, not the motors.} A cable can
+      only pull, so the platform is only controlled while all four are in
+      tension. That, and not torque, is what fences off the usable area: peak
+      tension anywhere in it is 2 to 3\,N against roughly 28\,N available.
+    \end{column}
+    \begin{column}{0.47\textwidth}\scriptsize
+      \textbf{Going faster stops helping very quickly.} Past about
+      1\,m/s$^2$ the cycle time barely improves, because the speed limit
+      dominates. A full pick and place comes to 7 to 8\,s, which is
+      comfortably inside the 15\,s we were asked for.
+    \end{column}
+  \end{columns}
 \end{frame}
 
 % ---------------------------------------------------------------------------
-\begin{frame}{What a move does to the cables}
+\begin{frame}{7. Results: the finding that changed the machine}
+  \footnotesize
+  Then the six degree of freedom model told us something we had not planned
+  for, and it was not a small correction.
+  \vspace{0.3em}
+
   \centering
-  \includegraphics[height=4.0cm]{03a_cycle_timeseries.png}\hfill
-  \includegraphics[height=4.0cm]{03b_accel_sweep.png}
-  \takeaway{Tension jumps every time the acceleration changes. The hardest
-            moment is standing still at the pick point.}
+  \includegraphics[height=3.0cm]{04a_tilt_and_error.png}\hfill
+  \includegraphics[height=3.0cm]{05b_slide_design_tradeoff.png}
+  \vspace{0.4em}
+
+  \begin{columns}[T]
+    \begin{column}{0.47\textwidth}\scriptsize
+      \textbf{Four cables cannot hold a platform level.} Keeping it level
+      means satisfying six equations, three of force and three of moment, and
+      we only have four tensions to do it with. Away from the centre there is
+      simply no solution, so the platform rotates until gravity on its own
+      offset weight makes up the difference: 10 to 25$^\circ$ of tilt, which
+      puts the object about 9\,mm from where it was asked to go.
+    \end{column}
+    \begin{column}{0.47\textwidth}\scriptsize
+      \textbf{So we rebuilt the platform around it.} Adding weight does not
+      help, because the tilt does not depend on mass. What does help is making
+      the attachment rectangle small and deliberately not square, since a
+      square one sits on a special case where the cables lose control of tilt
+      entirely, and hanging the magnet close underneath rather than far below.
+      Both are geometry, and no control law would have recovered either.
+    \end{column}
+  \end{columns}
 \end{frame}
 
 % ---------------------------------------------------------------------------
-\begin{frame}{The thing we did not expect}
-  \centering
-  \includegraphics[height=3.6cm]{04a_tilt_and_error.png}\hfill
-  \includegraphics[height=3.6cm]{04b_mode_frequencies.png}
-  \vspace{0.3em}
+\begin{frame}{7. Results: what would fix it, an IMU}
+  \begin{columns}[T]
+    \begin{column}{0.52\textwidth}\footnotesize
+      We correct the tilt in firmware using a \emph{predicted} angle. The
+      honest next step is to \textbf{measure} it with an IMU on the platform.
+      \vspace{0.7em}
 
-  \small
-  Holding something level takes six conditions. Four cables give four knobs.
-  Off centre, the sums cannot be made to work, so the platform tilts until
-  gravity makes up the difference.
-  \vspace{0.3em}
+      \resizebox{\linewidth}{!}{%
+      \begin{tabular}{@{}ll@{}}
+        \toprule
+        Part        & MPU6050 or BNO055, about Rs.\,200\\
+        Interface   & I\textsuperscript{2}C, two wires plus power\\
+        What we use & the accelerometer only\\
+        \bottomrule
+      \end{tabular}}
+      \vspace{0.7em}
 
-  {\color{ink}It tilts 10 to 25 degrees, which puts the object about 9\,mm off
-   target. We are allowed 5\,mm. Adding weight does not help.}
-\end{frame}
+      Held still, an accelerometer reads the gravity vector, which gives roll
+      and pitch directly. No integration, so no drift.
+    \end{column}
+    \begin{column}{0.44\textwidth}\footnotesize
+      \textbf{Why it is worth it}
+      \begin{itemize}\footnotesize
+        \item Tilt is 10 to 25$^\circ$ and puts the object about 9\,mm off.
+              One degree is worth roughly 0.9\,mm at the object, so even a
+              cheap sensor closes most of the gap.
+        \item It turns our firmware correction from a prediction into a
+              measurement, which is the part we could not validate.
+        \item The same signal gives the swing decay for free, the experiment
+              we ran out of time for.
+      \end{itemize}
+      \vspace{0.4em}
 
-
-% ---------------------------------------------------------------------------
-% ---------------------------------------------------------------------------
-\begin{frame}{So we changed the platform}
-  \centering
-  \includegraphics[width=0.52\textwidth]{05a_slide_tilt_error.png}\hfill
-  \includegraphics[width=0.40\textwidth]{05b_slide_design_tradeoff.png}
-  \vspace{0.3em}
-
-  \small
-  \begin{itemize}\small
-    \item Make the attachment rectangle \textbf{small}, and deliberately
-          \textbf{not square}. A square one turns out to be a special case
-          where the cables lose control of tilt completely.
-    \item Hang the magnet \textbf{close under} the platform, not far below it.
-  \end{itemize}
-  \takeaway{Both of these are geometry. No amount of better control would have
-            fixed them.}
+      {\color{slate}The catch: a cable to a moving platform.}
+    \end{column}
+  \end{columns}
 \end{frame}
 
 % ===========================================================================
 \section{Results}
 
 % ---------------------------------------------------------------------------
-\begin{frame}{Measured on the day}
+% ---------------------------------------------------------------------------
+\begin{frame}{8. Final demonstration}
+  \begin{columns}[T]
+    \begin{column}{0.30\textwidth}
+      \centering
+      \movie[poster, showcontrols, externalviewer]%
+        {\includegraphics[height=5.6cm]{f26.jpg}}{demo.mp4}
+      \figcap{Click the picture to play}
+    \end{column}
+    \begin{column}{0.66\textwidth}\small
+      \vspace{1.0em}
+      The recording shows the machine running a commanded move: the four
+      motors driven together from the board, the cables taking up and paying
+      out, and the platform tracking across the work area.
+      \vspace{0.9em}
+
+      \begin{tabular}{@{}ll@{}}
+        \toprule
+        Length      & 29\,s\\
+        Shows       & coordinated four-cable motion under firmware control\\
+        File        & \texttt{demo.mp4}, beside this PDF\\
+        \bottomrule
+      \end{tabular}
+      \vspace{0.8em}
+
+      \textbf{Online copy:}
+      \href{https://drive.google.com/file/d/18WHtXR5OhGb5j6frhDRZSC1KByAF5QI7/view?usp=sharing}%
+      {Google Drive} (\texttt{18WHtXR5...F5QI7})
+      \vspace{0.6em}
+
+      {\color{slate}Click the picture to play it in place. If the viewer will
+       not run embedded video, use the link above, or open
+       \href{run:demo.mp4}{\texttt{demo.mp4}} from this folder.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{9. Experimental results, measured on the day}
   \centering\small
   \begin{tabular}{@{}llc@{}}
     \toprule
@@ -670,8 +830,8 @@
 \end{frame}
 
 % ---------------------------------------------------------------------------
-\begin{frame}{What we did not get to, and why}
-  \small
+\begin{frame}{10. Objectives not met, and the reason}
+  \scriptsize
   \textbf{1. Placing within 5\,mm.}
   The tilt above is geometric. Four cables cannot hold six things at once. We
   shrank the platform and squared it off to reduce it, and correct the rest in
@@ -680,76 +840,82 @@
   \vspace{0.7em}
 
   \textbf{2. No measurement of how long the swing takes to die down.}
-  We built the model that found the tilt problem. We did not get to the one
-  that predicts swing, because the tilt result changed the platform on
-  29 October and redoing the earlier work used that time.
-  \vspace{0.7em}
+  We built the model that found the tilt problem, but not the one that
+  predicts swing. The tilt result changed the platform on 29 October, and
+  redoing the earlier work used that time.
+  \vspace{0.6em}
 
-  \textbf{3. The swing model is not yet checked against the real machine.}
-  The cable stiffness we use is the published figure for this material and the
-  damping is an estimate, so every swing-related number here is a prediction
-  rather than a measurement. The tilt result does not depend on either, which
-  is why we state that one with confidence.
-  \vspace{0.7em}
+  \textbf{3. The swing model is not checked against the real machine.}
+  The cable stiffness is the published figure for this material and the damping
+  is an estimate, so every swing number here is a prediction. The tilt result
+  depends on neither, which is why we state that one with confidence.
+  \vspace{0.6em}
 
-  \textbf{4. The work area came out at 300 $\times$ 300\,mm, not 350.}
-  Set by where the pulleys could be mounted on the frame we had. The
-  simulations were run for the larger target, so the region we actually use is
-  well inside the part of the workspace they say is safe.
-  \vspace{0.7em}
+  \textbf{4. The work area is 300 $\times$ 300\,mm, not 350.}
+  Set by where the pulleys could be mounted. The simulations were run for the
+  larger target, so what we use sits well inside the safe region.
+  \vspace{0.6em}
 
-  \textbf{5. One mismatch found while preparing this talk.}
-  The simulation assumes a 10\,mm pulley; the one we printed is 13.25\,mm. The
-  workspace numbers are slightly optimistic until that is corrected.
+  \textbf{5. A mismatch found while preparing this talk.}
+  The simulation assumes a 10\,mm pulley; the printed one is 13.25\,mm, so the
+  workspace figures are slightly optimistic until that is corrected.
 \end{frame}
 
 % ===========================================================================
 \section{Closing}
 
-\begin{frame}{Conclusions}
+\begin{frame}{11. Conclusions}
   \small
   \begin{enumerate}\small
-    \item The machine works: four cables, fixed motors, printed pulley heads,
-          an electromagnet, and all the control running on the board.
-    \item The biggest source of error turned out to be \textbf{geometry}, not
-          electronics. We expected trouble from lost steps. It never came
-          close.
-    \item Simulation paid for itself. It ruled out a platform shape that could
-          not work, and told us the pulse rate the firmware had to hit before
-          we wrote any firmware.
-    \item Designing for the 3D printer mattered as much as designing the
-          mechanism.
-    \item What is missing is \textbf{checking}, not building. The machine
-          exists and moves.
+    \item \textbf{The machine works.} Four cables, four motors bolted to the
+          frame, printed pulley heads, an electromagnet, and the whole control
+          chain running on the microcontroller rather than on a laptop.
+    \item \textbf{The error that matters is geometric, not electrical.} We
+          spent the project braced for lost steps and noisy drivers, and
+          neither came close to being the limit. What actually threatens the
+          accuracy is that four cables cannot hold six degrees of freedom, so
+          the platform tilts. That is a property of the layout, not of the
+          hardware.
+    \item \textbf{The simulation earned its place.} It ruled out a platform
+          shape that was mathematically incapable of working, and it told us
+          the firmware would need to generate 9.5\,kHz of step pulses per
+          motor before a line of that firmware existed.
+    \item \textbf{What is missing is checking, not building.} The machine
+          exists and moves. The experiments that would let us trust the
+          dynamic model are the work still ahead.
   \end{enumerate}
 \end{frame}
 
 % ---------------------------------------------------------------------------
-\begin{frame}{What we take away}
+\begin{frame}{12. Take-home learnings}
   \begin{columns}[T]
-    \begin{column}{0.49\textwidth}\small
-      \textbf{Engineering}
-      \begin{itemize}\small
-        \item Count the equations before building. Six conditions against four
-              cables was something we could have seen on paper in week one.
-        \item A model that only agrees with you has taught you nothing.
-        \item Know what each result rests on. Our tilt number survives an
-              unknown cable stiffness. Our swing number does not.
-        \item Cheap parts, expensive tolerances. The bearings cost nothing and
-              nearly stopped the pulleys working.
-      \end{itemize}
+    \begin{column}{0.49\textwidth}\footnotesize
+      \textbf{Count the equations before you build.}
+      Six equilibrium conditions against four tensions is something we could
+      have worked out on paper in the first week. We found it in the eighth,
+      in simulation, after the platform was already made. The arithmetic that
+      decides whether a layout can work at all is usually cheaper than the
+      layout.
+      \vspace{0.8em}
+
+      \textbf{Know what each result is resting on.}
+      Our tilt number survives not knowing the cable stiffness, so we quote it
+      with confidence. Our swing number does not, so we label it a prediction.
+      Keeping those two apart is what lets you be honest about a result
+      without throwing it away.
     \end{column}
-    \begin{column}{0.49\textwidth}\small
-      \textbf{Working method}
-      \begin{itemize}\small
-        \item Write decisions down with the reason. It let us reverse one
-              later without arguing it again.
-        \item Check moving parts for collisions in CAD. It caught four before
-              anything was printed.
-        \item Generate documents from the source. Our wiring table comes out
-              of the firmware.
-        \item Label every number as measured or assumed.
-      \end{itemize}
+    \begin{column}{0.49\textwidth}\footnotesize
+      \textbf{A model that only agrees with you has taught you nothing.}
+      The simulation that mattered was the one that contradicted a decision we
+      had already made and committed to, and forced us to rebuild the
+      platform. The ones that confirmed what we expected were reassuring and
+      changed nothing.
+      \vspace{0.8em}
+
+      \textbf{Generate things rather than copying them.}
+      The wiring table in these slides is produced from the firmware source,
+      so it cannot quietly disagree with the code. The same goes for the
+      printable files and every number on the results slides.
     \end{column}
   \end{columns}
 \end{frame}
@@ -837,13 +1003,13 @@
 \begin{frame}{Trajectory and statics}
   \footnotesize
   \begin{columns}[T]
-    \begin{column}{0.48\textwidth}
+    \begin{column}{0.49\textwidth}
       \textbf{Trapezoidal profile}, for a move of length $D$ with limits
       $v_{\max}$, $a_{\max}$:
       \begin{align*}
-        t_a &= v_{\max}/a_{\max}, \quad
-        t_c = \frac{D - a_{\max}t_a^{\,2}}{v_{\max}}, \quad
-        T = 2t_a + t_c
+        t_a &= \frac{v_{\max}}{a_{\max}}, \qquad
+        t_c = \frac{D - a_{\max}t_a^{\,2}}{v_{\max}} \\[2pt]
+        T &= 2t_a + t_c
       \end{align*}
       \[
         s(t)=
@@ -853,16 +1019,16 @@
           D - \tfrac12 a_{\max}(T-t)^{2} & t \ge t_a+t_c
         \end{cases}
       \]
-      If $a_{\max}t_a^{\,2} \ge D$ the move never reaches $v_{\max}$: it
-      becomes a triangle with $t_a=\sqrt{D/a_{\max}}$ and $t_c=0$.
-      \vspace{0.4em}
+      If $a_{\max}t_a^{\,2} \ge D$ the move never reaches $v_{\max}$ and
+      becomes a triangle, with $t_a=\sqrt{D/a_{\max}}$, $t_c=0$.
+      \vspace{0.3em}
 
-      Acceleration is piecewise constant at $\pm a_{\max}$ and $0$, so it steps
-      instantly. That is what excites the swing.
+      Acceleration is piecewise constant, so it steps instantly. That is what
+      excites the swing.
     \end{column}
-    \begin{column}{0.48\textwidth}
+    \begin{column}{0.47\textwidth}
       \textbf{Cable tensions.} With $u_i$ the unit vector along cable $i$ and
-      $U = [\,u_1\,u_2\,u_3\,u_4\,] \in \mathbb{R}^{3\times4}$,
+      $U = [\,u_1\,u_2\,u_3\,u_4\,]$,
       \[
         U\,T = m\,(a + g\hat{z}), \qquad T_i \ge T_{\min}
       \]
@@ -880,8 +1046,7 @@
         = \begin{bmatrix} W \\ M \end{bmatrix}, \quad
         \operatorname{rank} \le 4 < 6
       \]
-      so off centre no $T$ satisfies all six with the platform level. It
-      rotates until gravity on the offset mass supplies the remainder.
+      so off centre no $T$ satisfies all six with the platform level.
     \end{column}
   \end{columns}
 \end{frame}
@@ -889,7 +1054,7 @@
 % ---------------------------------------------------------------------------
 \begin{frame}{Cost and reproducibility}
   \begin{columns}[T]
-    \begin{column}{0.50\textwidth}\small
+    \begin{column}{0.50\textwidth}\footnotesize
       \textbf{Staying inside Rs.\,5{,}000}
       \begin{itemize}\small
         \item Swivel pulleys printed instead of bought.
@@ -899,10 +1064,9 @@
       \vspace{0.6em}
       \textbf{Anyone can rebuild it}
       \begin{itemize}\small
-        \item The toolchain is pinned, so the firmware builds the same way
-              elsewhere.
+        \item The toolchain is pinned, so it builds the same way elsewhere.
         \item One command builds, flashes and resets the board.
-        \item Running the CAD scripts regenerates every printable file.
+        \item The CAD scripts regenerate every printable file.
       \end{itemize}
     \end{column}
     \begin{column}{0.48\textwidth}

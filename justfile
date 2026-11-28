@@ -166,11 +166,7 @@ slides:
     @cd {{ justfile_directory() }} && uv run python hardware/CAD/render.py
     @cd {{ justfile_directory() }} && uv run python docs/presentation/diagrams.py
     @cd {{ justfile_directory() }}/docs/presentation && latexmk -pdf -interaction=nonstopmode final.tex >/dev/null
-    @cd {{ justfile_directory() }}/docs/presentation && \
-      python3 -c "import re,sys; log=open('final.log').read(); \
-      bad=sorted({(int(m.group(4)),float(m.group(2))) for m in re.finditer(r'Overfull .(vbox|hbox) .([0-9.]+)pt too (high|wide).(?: in paragraph at lines|detected at line) ([0-9]+)',log) if float(m.group(2))>=3}); \
-      [print(f'  SLIDE OVERFLOWS by {a:.0f}pt at final.tex:{l}') for l,a in bad]; \
-      print('docs/presentation/final.pdf' + (' -- fix the overflows above' if bad else ' ok'))"
+    @cd {{ justfile_directory() }}/docs/presentation && python3 check.py
 
 # rebuild the presentation on every save
 slides-watch:
