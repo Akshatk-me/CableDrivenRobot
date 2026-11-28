@@ -8,8 +8,7 @@ wheels/
 
 # Virtual environments
 .venv
-.direnv/
-.png
+.pytest_cache/
 
 # Course PDFs (80 MB, not ours to version)
 Lectures/

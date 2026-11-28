@@ -18,12 +18,8 @@ dependencies = [
     "scipy>=1.18.1",
 ]
 
-[project.scripts]
-mechatronicsystemdesign = "mechatronicsystemdesign:main"
-
-[build-system]
-requires = ["uv_build>=0.12.5,<0.13.0"]
-build-backend = "uv_build"
+[tool.uv]
+package = false   # a project, not an installable library: scripts are run in place
 
 [tool.pytest.ini_options]
 pythonpath = ["sim"]

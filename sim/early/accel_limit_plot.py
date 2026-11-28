@@ -1,3 +1,4 @@
+import os
 import matplotlib.pyplot as plt
 import numpy as np
 
@@ -58,7 +59,7 @@ ax.grid(True, which="minor", alpha=0.1)
 
 # Tight layout and save
 plt.tight_layout()
-plt.savefig("acceleration_limit_cable_slack.png", dpi=300, bbox_inches="tight")
+plt.savefig(os.path.join(os.path.dirname(os.path.abspath(__file__)), "accel_limit.png"), dpi=300, bbox_inches="tight")
 print("Plot saved as 'acceleration_limit_cable_slack.png'")
 
 plt.show()

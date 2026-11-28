@@ -89,6 +89,9 @@ host/                     Python control panel and serial link
 sim/
   params.yaml             Single source of truth for every physical parameter used in simulation
   README.md               How to run the simulations
+  cdpr/                   Model code: kinematics, statics, dynamics, rigid-body, trajectory
+  notebooks/              One script per question; plots go to sim/results/
+  early/                  The first V0/V1 exploration scripts, kept for the record
 ```
 
 ## Working rules
